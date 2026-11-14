@@ -941,6 +941,22 @@ class AttractionResourceTest extends TestCase
         $this->assertNotEmpty(collect($attraction->prices)->first()['rows'][0]['id']);
     }
 
+    public function test_edit_page_shows_the_facts_widget_previews(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+        $attraction->forceFill([
+            'facts_html' => '<section class="am-widget am-facts"><a>Route planen →</a></section>',
+            'en_facts_html' => '<section class="am-widget am-facts"><a>Plan route →</a></section>',
+        ])->saveQuietly();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Facts Widget Preview (DE)')
+            ->assertSee('Facts Widget Preview (EN)')
+            ->assertSee('Route planen →', false)
+            ->assertSee('Plan route →', false);
+    }
+
     public function test_row_needs_amount_unless_it_is_free(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
@@ -1150,7 +1166,7 @@ class AttractionResourceTest extends TestCase
         $this->assertArrayHasKey('map', $tabs[0]->getChildComponentContainer()->getFlatFields());
     }
 
-    public function test_location_tab_holds_basic_data_and_ends_with_both_contact_widgets(): void
+    public function test_location_tab_holds_basic_data_and_ends_with_the_contact_and_facts_widgets(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
         $attraction = Attraction::factory()->create();
@@ -1174,10 +1190,13 @@ class AttractionResourceTest extends TestCase
             $this->assertArrayHasKey($field, $locationTab->getChildComponentContainer()->getFlatFields());
         }
 
-        $this->assertSame(['contact_info_preview', 'en_contact_info_preview'], $previewNames($locationTab));
+        $this->assertSame(
+            ['contact_info_preview', 'en_contact_info_preview', 'facts_preview', 'en_facts_preview'],
+            $previewNames($locationTab)
+        );
 
         $flatComponents = $locationTab->getChildComponentContainer()->getFlatComponents();
-        $this->assertSame('en_contact_info_preview', end($flatComponents)->getName());
+        $this->assertSame('en_facts_preview', end($flatComponents)->getName());
 
         $placeIdPosition = array_search('place_id', array_keys($locationTab->getChildComponentContainer()->getFlatFields()), true);
         $mapPosition = array_search('map', array_keys($locationTab->getChildComponentContainer()->getFlatFields()), true);
