@@ -207,15 +207,15 @@ class AttractionFactsWidgetTest extends TestCase
         $this->assertSame(2, substr_count($html, 'am-facts-season"') + substr_count($html, 'am-facts-season '));
         $this->assertSame(1, substr_count($html, 'am-facts-inactive'));
         $this->assertMatchesRegularExpression(
-            '/<dd class="am-facts-season" data-season-start="04-01" data-season-end="10-31"><span class="am-facts-season-title">Sommer \(01\.04\. - 31\.10\.\)<\/span><br>/',
+            '/<dd class="am-facts-season am-facts-inactive" data-season-start="04-01" data-season-end="10-31"><span class="am-facts-season-title">Sommer \(01\.04\. - 31\.10\.\)<\/span><br>/',
             $html
         );
-        $this->assertMatchesRegularExpression('/<dd class="am-facts-season am-facts-inactive">Mo 9–17 Uhr/', $html);
+        $this->assertMatchesRegularExpression('/<dd class="am-facts-season">Mo 9–17 Uhr/', $html);
     }
 
-    public function test_default_visible_season_falls_back_to_year_round_outside_dated_seasons(): void
+    public function test_default_visible_season_is_the_year_round_block_regardless_of_date(): void
     {
-        Carbon::setTestNow('2026-12-15 10:00:00');
+        Carbon::setTestNow('2026-07-15 10:00:00');
         $attraction = $this->makeAttractionWithHours([
             $this->season([$this->slot(['monday'], '09:00', '17:00')], null, null),
             $this->season([$this->slot(['tuesday'], '10:00', '18:00')], '04-01', '10-31', 'Sommer'),
@@ -225,6 +225,43 @@ class AttractionFactsWidgetTest extends TestCase
 
         $this->assertStringContainsString('<dd class="am-facts-season">Mo 9–17 Uhr', $html);
         $this->assertStringContainsString('<dd class="am-facts-season am-facts-inactive" data-season-start="04-01" data-season-end="10-31">', $html);
+    }
+
+    public function test_default_visible_season_is_the_first_block_when_all_seasons_are_dated(): void
+    {
+        Carbon::setTestNow('2026-12-15 10:00:00');
+        $attraction = $this->makeAttractionWithHours([
+            $this->season([$this->slot(['tuesday'], '10:00', '18:00')], '04-01', '10-31', 'Sommer'),
+            $this->season([$this->slot(['monday'], '09:00', '17:00')], '11-01', '11-30', 'Herbst'),
+        ]);
+
+        $html = $attraction->generateFactsHtml('de');
+
+        $this->assertStringContainsString('<dd class="am-facts-season" data-season-start="04-01" data-season-end="10-31">', $html);
+        $this->assertStringContainsString('<dd class="am-facts-season am-facts-inactive" data-season-start="11-01" data-season-end="11-30">', $html);
+    }
+
+    public function test_facts_hours_html_does_not_depend_on_the_generation_date(): void
+    {
+        $withYearRound = $this->makeAttractionWithHours([
+            $this->season([$this->slot(['monday'], '09:00', '17:00')], null, null),
+            $this->season([$this->slot(['tuesday'], '10:00', '18:00')], '04-01', '10-31', 'Sommer'),
+        ]);
+        $onlyDated = $this->makeAttractionWithHours([
+            $this->season([$this->slot(['tuesday'], '10:00', '18:00')], '04-01', '10-31', 'Sommer'),
+            $this->season([$this->slot(['monday'], '09:00', '17:00')], '11-01', '03-31', 'Winter'),
+        ]);
+
+        Carbon::setTestNow('2026-01-10 10:00:00');
+        $januaryYearRound = $withYearRound->generateFactsHtml('de');
+        $januaryDated = $onlyDated->generateFactsHtml('de');
+
+        Carbon::setTestNow('2026-07-10 10:00:00');
+        $julyYearRound = $withYearRound->generateFactsHtml('de');
+        $julyDated = $onlyDated->generateFactsHtml('de');
+
+        $this->assertSame($januaryYearRound, $julyYearRound);
+        $this->assertSame($januaryDated, $julyDated);
     }
 
     public function test_year_round_block_has_no_season_attributes_or_title(): void

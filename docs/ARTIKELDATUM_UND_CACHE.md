@@ -113,12 +113,13 @@ Das frühere „zur Erfassung des Ausgangszustands neu generieren“ gilt nicht 
 
 ### Einführung des Fakten-Widgets
 
-`facts_html` und `en_facts_html` sind für jede bestehende Attraktion neu und zunächst leer. Ohne Gegenmaßnahme zählt das erste Erzeugen als Änderung (bisherige HTML leer), und der nächste Sync würde alle Beiträge neu datieren. Deshalb beim Ausrollen:
+`facts_html` und `en_facts_html` sind für jede bestehende Attraktion neu und zunächst leer. Das erste Erzeugen zählt als Änderung (bisherige HTML leer) und setzt `facts_changed_at`. Datiert werden nur Beiträge, die `[attraction_facts]` enthalten, beim Rollout also keine. Trotzdem beim Ausrollen:
 
 1. Plugin 1.6.0 zuerst ausrollen. Es kennt `widget_facts` und den Shortcode `attraction_facts`; ein älteres Plugin ignoriert das neue Feld.
 2. Laravel deployen (die Migration läuft mit dem Deploy-Script).
-3. `php artisan locations:regenerate-widgets` auf dem Server ausführen.
+3. `php artisan locations:regenerate-widgets` auf dem Server ausführen. Das füllt `widget_facts` für alle Attraktionen und fängt die Regenerierungs-Abweichungen der übrigen Widgets ab.
 4. SOFORT danach `php artisan attractions:sync-wordpress --force`, vor dem nächsten geplanten Lauf um 02:00. `--force` sendet das neue Widget ohne `changed_at` und absorbiert die beim Regenerieren gesetzten Zeitstempel, es werden also keine Beiträge neu datiert.
+5. Nach dem Plugin-Update den WP-Rocket-Cache leeren (minifiziertes CSS/JS). Die lokale Prüfung zeigte, dass WP Rocket die alten `widgets.css` und `widgets.js` weiter auslieferte, bis der Minify-Cache geleert war.
 
 ## Leere Widget-Ausgaben
 
@@ -158,9 +159,9 @@ Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Ro
 
 `Attraction::generateFactsHtml()` erzeugt ein kompaktes Widget (`<section class="am-widget am-facts">`) mit Adresse samt Routenlink, Öffnungszeiten je Saison, Eintrittspreisen und einem Link zur offiziellen Webseite. Wie beim Preis-Widget wird die Saison nicht beim Erzeugen, sondern im Browser gewählt:
 
-- Laravel gibt jede Saison als eigenen Block aus und markiert nur den ersten ohne `am-facts-inactive`.
-- Jeder Block mit Saison trägt `data-season-start` und `data-season-end`. Das Plugin-JS zeigt beim Laden den Block, dessen Saison heute läuft, und blendet die übrigen per `am-facts-inactive` aus. Trifft keine Saison zu oder ist JS aus, bleibt der erste Block sichtbar. Maßgeblich ist das Datum im Browser des Lesers.
-- Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Rocket, und ein Saisonwechsel setzt kein `facts_changed_at`.
+- Laravel gibt jede Saison als eigenen Block aus und markiert datumsunabhängig einen Standardblock ohne `am-facts-inactive`: den ersten Block ohne Saisondaten (ganzjährig), sonst den ersten Block in sortierter Reihenfolge. Das heutige Datum fließt nicht ein, ein erneutes Erzeugen in einer anderen Saison ändert die HTML also nicht.
+- Jeder Block mit Saison trägt `data-season-start` und `data-season-end`. Das Plugin-JS zeigt beim Laden den Block, dessen Saison heute läuft, sonst den ersten ganzjährigen, sonst die als Nächstes beginnende Saison, und blendet die übrigen per `am-facts-inactive` aus. Ohne JS bleibt der Standardblock sichtbar. Maßgeblich ist das Datum im Browser des Lesers.
+- Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Rocket, und ein Saisonwechsel setzt kein `facts_changed_at` (die erzeugte HTML bleibt gleich).
 
 Der Shortcode `[attraction_facts id="123"]` hat ein optionales Attribut `label`. Es ersetzt die Überschrift des Preisbereichs („Eintritt“ bzw. „Admission“) durch den angegebenen Text, zum Beispiel `[attraction_facts id="123" label="Auf der Karte"]`.
 

@@ -502,7 +502,7 @@ class Attraction extends Model
      * the first admission price per price group and a link to the website.
      *
      * Every season is rendered; the plugin script shows the one valid today, the
-     * block rendered without `am-facts-inactive` is only the default.
+     * block rendered without `am-facts-inactive` is only a date-independent default.
      */
     public function generateFactsHtml(string $language = 'de'): ?string
     {
@@ -669,32 +669,21 @@ class Attraction extends Model
     }
 
     /**
-     * Index of the season shown by default: the first dated season containing today,
-     * else the first undated one, else the active or next season.
+     * Index of the season block rendered without `am-facts-inactive`: the first year-round
+     * (undated) block, else the first block. Deliberately independent of the current date,
+     * so regenerating the widget in another season does not change the stored HTML.
      *
      * @param  list<array<string, mixed>>  $seasons
      */
     private function defaultVisibleSeasonIndex(array $seasons): int
     {
-        $todayMd = now()->format('m-d');
-
-        foreach ($seasons as $index => $season) {
-            if (! ($season['is_year_round'] ?? false)
-                && ! empty($season['start_date']) && ! empty($season['end_date'])
-                && $this->isDateInRange($todayMd, $season['start_date'], $season['end_date'])) {
-                return $index;
-            }
-        }
-
         foreach ($seasons as $index => $season) {
             if (($season['is_year_round'] ?? false) || empty($season['start_date']) || empty($season['end_date'])) {
                 return $index;
             }
         }
 
-        $fallback = array_search($this->getActiveOrNextSeason($seasons), $seasons, true);
-
-        return $fallback === false ? 0 : (int) $fallback;
+        return array_key_first($seasons) ?? 0;
     }
 
     /**
