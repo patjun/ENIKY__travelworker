@@ -1045,7 +1045,9 @@ class AttractionResourceTest extends TestCase
 
         Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
             ->assertSee('.am-facts .am-facts-schedule{', false)
-            ->assertSee('.am-facts .am-facts-price strong{', false);
+            ->assertSee('.am-facts .am-facts-price strong{', false)
+            ->assertSee('.am-facts .am-facts-grid{display:flex;flex-wrap:wrap;', false)
+            ->assertSee('.am-facts .am-facts-cell{flex:1 1 200px;', false);
     }
 
     public function test_row_needs_amount_unless_it_is_free(): void
