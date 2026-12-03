@@ -1038,6 +1038,16 @@ class AttractionResourceTest extends TestCase
             ->assertSee('Die erste Zeile erscheint in der Fakten-Leiste, Einzelpreis zuerst.');
     }
 
+    public function test_preview_styles_cover_the_new_facts_markup(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('.am-facts .am-facts-schedule{', false)
+            ->assertSee('.am-facts .am-facts-price strong{', false);
+    }
+
     public function test_row_needs_amount_unless_it_is_free(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));

@@ -57,7 +57,7 @@ In Beiträgen über **eine** Attraktion erscheint direkt unter der Box „Kurz g
 2. CSS für Leiste mit und ohne Box.
 
 ### Rollout (D10, OV6)
-Plugin 1.7.0 und eniky-travel live (Patrick), Laravel deployen (`migrate` läuft im Deploy, danach `queue:restart`), dann „Renew all widgets“, dann WP-CLI-Vorbelegung (erst `--dry-run`) auf beiden Sites. `locations:regenerate-widgets` nie ohne anschließendes `sync --force`.
+Plugin 1.7.0 und eniky-travel live (Patrick), Laravel deployen (`migrate` läuft im Deploy, danach `queue:restart`), dann WP-CLI-Vorbelegung (erst `--dry-run`) auf beiden Sites, dann „Renew all widgets“. (Umsetzung: Vorbelegung vor „Renew“, weil erst „Renew“ den Cache der Beiträge mit Feld leert; umgekehrt blieben vorbelegte Beiträge bis zum Cache-Ablauf ohne Leiste.) `locations:regenerate-widgets` nie ohne anschließendes `sync --force`.
 
 ## Tests
 - Laravel: `AttractionFactsWidgetTest` (Anfahrt-Zelle, Regel D5 als Tabelle je Sprache, Markierungswechsel, neues Markup, Vertrag D11), `AttractionResourceTest` (Felder, Gegenstück-Pflicht D17, Vorschau).
