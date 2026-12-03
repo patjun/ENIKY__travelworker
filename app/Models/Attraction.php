@@ -123,7 +123,7 @@ class Attraction extends Model
             'widget_opening_hours' => ['html' => "{$prefix}opening_hours_html", 'changed_at' => "{$prefix}opening_hours_changed_at", 'generator' => 'generateOpeningHoursHtml'],
             'widget_prices' => ['html' => "{$prefix}prices_html", 'changed_at' => "{$prefix}prices_changed_at", 'generator' => 'generatePricesHtml'],
             'widget_accessibility' => ['html' => "{$prefix}accessibility_html", 'changed_at' => "{$prefix}accessibility_changed_at", 'generator' => 'generateAccessibilityHtml'],
-            'widget_facts' => ['html' => "{$prefix}facts_html", 'changed_at' => "{$prefix}facts_changed_at", 'generator' => 'generateFactsHtml'],
+            'widget_facts' => ['html' => "{$prefix}facts_html", 'changed_at' => "{$prefix}facts_changed_at", 'generator' => 'generateFactsBarHtml'],
             'json_ld' => ['html' => "{$prefix}structured_data", 'changed_at' => "{$prefix}structured_data_changed_at", 'generator' => 'generateStructuredData'],
         ];
     }
@@ -504,20 +504,15 @@ class Attraction extends Model
      *
      * Every season is rendered; the plugin script shows the one valid today, the
      * block rendered without `am-facts-inactive` is only a date-independent default.
-     *
-     * `data-am-bar="1"` marks widgets with enough data for the facts bar below
-     * „Kurz gesagt“: the address plus at least two of opening hours, admission and
-     * transit (lines or stop; parking alone does not count).
      */
     public function generateFactsHtml(string $language = 'de'): ?string
     {
         $isEnglish = $language === 'en';
 
-        $addressCell = $this->renderFactsAddressCell($language);
-        $hoursCell = $this->renderFactsHoursCell($language);
-        $priceCell = $this->renderFactsPriceCell($language);
-        $transitCell = $this->renderFactsTransitCell($language);
-        $cells = $addressCell.$hoursCell.$priceCell.$transitCell;
+        $cells = $this->renderFactsAddressCell($language)
+            .$this->renderFactsHoursCell($language)
+            .$this->renderFactsPriceCell($language)
+            .$this->renderFactsTransitCell($language);
 
         $website = $isEnglish ? ($this->en_website ?: $this->website) : $this->website;
 
@@ -525,10 +520,7 @@ class Attraction extends Model
             return null;
         }
 
-        $countingCells = array_filter([$hoursCell !== '', $priceCell !== '', $this->hasTransitConnection($language)]);
-        $barAttribute = $addressCell !== '' && count($countingCells) >= 2 ? ' data-am-bar="1"' : '';
-
-        $html = "<section class=\"am-widget am-facts\"{$barAttribute}>\n";
+        $html = "<section class=\"am-widget am-facts\">\n";
 
         if ($cells !== '') {
             $html .= "  <dl class=\"am-facts-grid\">\n{$cells}  </dl>\n";
@@ -547,6 +539,33 @@ class Attraction extends Model
         }
 
         return $html.'</section>';
+    }
+
+    /**
+     * Complete facts bar (`widget_facts`), output by WordPress as it is: below
+     * „Kurz gesagt“ in posts and later in the listicle elements.
+     *
+     * Only with enough data: the address plus at least two of opening hours,
+     * admission and transit (lines or stop; parking alone does not count),
+     * counted per language with its own values.
+     */
+    public function generateFactsBarHtml(string $language = 'de'): ?string
+    {
+        if ($this->renderFactsAddressCell($language) === '') {
+            return null;
+        }
+
+        $filledCells = array_filter([
+            $this->renderFactsHoursCell($language) !== '',
+            $this->renderFactsPriceCell($language) !== '',
+            $this->hasTransitConnection($language),
+        ]);
+
+        if (count($filledCells) < 2) {
+            return null;
+        }
+
+        return '<div class="am-facts-bar">'.$this->generateFactsHtml($language).'</div>';
     }
 
     private function renderFactsAddressCell(string $language): string

@@ -113,15 +113,15 @@ Das frühere „zur Erfassung des Ausgangszustands neu generieren“ gilt nicht 
 
 ### Einführung der Fakten-Leiste
 
-Das Fakten-Widget hat keinen Shortcode (mehr). Es erscheint als Leiste unter der Box „Kurz gesagt“ in Beiträgen, deren Feld „Attraktion für die Fakten-Leiste“ (Post-Meta `am_facts_bar_attraction`) die Attraktion enthält, und nur, wenn Laravel das Widget mit `data-am-bar="1"` markiert hat (siehe „Fakten-Widget“ unten). `facts_changed_at` datiert genau diese Beiträge.
+Das Fakten-Widget hat keinen Shortcode (mehr). Es erscheint als Leiste unter der Box „Kurz gesagt“ in Beiträgen, deren Feld „Attraktion für die Fakten-Leiste“ (Post-Meta `am_facts_bar_attraction`) die Attraktion enthält, `widget_facts` enthält das komplette HTML der Leiste (`Attraction::generateFactsBarHtml()`, mit Wrapper `<div class="am-facts-bar">`) und ist leer, wenn die Attraktion zu wenig Daten hat. WordPress gibt es unverändert aus und prüft nichts selbst. `facts_changed_at` datiert genau diese Beiträge.
 
 Reihenfolge beim Ausrollen:
 
 1. Plugin attraction-manager 1.7.0 und eniky-travel ausrollen (beide Sites). Danach den WP-Rocket-Cache leeren (minifiziertes CSS/JS); WP Rocket liefert sonst die alten `widgets.css` und `widgets.js` weiter aus.
 2. Laravel deployen (die Migration für Anfahrt und Parken läuft mit dem Deploy-Script), danach `php artisan queue:restart`.
-3. Feld vorbelegen, je Site erst mit `--dry-run`:
-   `wp attraction-manager prefill-facts-bar --dry-run`, dann ohne `--dry-run` (für EN mit `--url=fromplacetoplace.travel`). Gesetzt wird nur bei Beiträgen mit genau einer Attraktions-ID in den `[attraction_*]`-Shortcodes; vorhandene Werte bleiben. Noch ändert sich nichts Sichtbares, weil die Widgets in WordPress noch keine Markierung tragen.
-4. Im Admin „Renew all widgets“ ausführen. Das erzeugt alle Widgets mit neuem Markup und Markierung, sendet sie mit `json_ld_changed_at` und leert damit auch den Cache der Beiträge mit Leiste, ohne sie zu datieren.
+3. Im Admin „Renew all widgets“ ausführen. Das erzeugt alle Widgets neu, `widget_facts` also als komplette Leiste bzw. leer, und sendet sie mit `json_ld_changed_at`, ohne Beiträge zu datieren.
+4. Erst danach das Feld vorbelegen, je Site erst mit `--dry-run`:
+   `wp attraction-manager prefill-facts-bar --dry-run`, dann ohne `--dry-run` (für EN mit `--url=fromplacetoplace.travel`). Gesetzt wird nur bei Beiträgen mit genau einer Attraktions-ID in den `[attraction_*]`-Shortcodes; vorhandene Werte bleiben. Der Befehl leert den Cache jedes Beitrags, bei dem er das Feld setzt, die Leiste erscheint also sofort. Vor Schritt 3 würde WordPress noch ein älteres `widget_facts` ausgeben, deshalb diese Reihenfolge.
 
 Nicht `php artisan locations:regenerate-widgets` ohne sofort anschließendes `php artisan attractions:sync-wordpress --force` verwenden: Das Regenerieren stempelt die geänderten Widgets, und der nächste nächtliche Sync würde alle betroffenen Beiträge neu datieren. `--force` leert dagegen keinen Cache; deshalb ist „Renew all widgets“ hier der richtige Weg.
 
@@ -169,7 +169,7 @@ Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Ro
 
 Zellen: Adresse, Öffnungszeiten (zweispaltig, Tage und Zeiten), Eintritt (erste nutzbare Zeile je Preisabschnitt, Betrag fett) und Anfahrt (Linien, „Haltestelle …“, „Parken: …“ aus `transit_lines`, `transit_stop`, `parking` bzw. `en_*`). Zellen ohne Daten entfallen. Anfahrt und Parken haben keinen Rückfall zwischen den Sprachen; das Formular verlangt das Gegenstück, sobald eine Sprache gefüllt ist.
 
-Markierung für die Leiste: `data-am-bar="1"` an `<section class="am-widget am-facts">`, wenn je Sprache die Adresse und mindestens zwei von Öffnungszeiten, Eintritt und Anfahrt (Linien oder Haltestelle; Parken allein zählt nicht) vorhanden sind. Ein Wechsel der Markierung ändert die HTML und setzt damit `facts_changed_at`.
+Gesendet wird als `widget_facts` die komplette Leiste (`generateFactsBarHtml()`): `<div class="am-facts-bar">` um das Widget, aber nur, wenn je Sprache die Adresse und mindestens zwei von Öffnungszeiten, Eintritt und Anfahrt (Linien oder Haltestelle; Parken allein zählt nicht) vorhanden sind, sonst leer. Erscheint oder verschwindet die Leiste, ändert sich die HTML und setzt damit `facts_changed_at`. Die Admin-Vorschau zeigt die Leiste bzw. den Hinweis, was fehlt.
 
 Die Vorschau im Admin steht im Tab „Location“ neben der Kontakt-Vorschau (`facts_preview` / `en_facts_preview`). Die dort eingebettete CSS-Kopie muss zur kompilierten `widgets.css` des Plugins passen.
 

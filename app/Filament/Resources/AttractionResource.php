@@ -352,16 +352,16 @@ class AttractionResource extends Resource
                                                     : 'Widget will be generated after saving'
                                                 ),
                                             Forms\Components\Placeholder::make('facts_preview')
-                                                ->label('Facts Widget Preview (DE)')
+                                                ->label('Fakten-Leiste (DE)')
                                                 ->content(fn ($record) => $record && $record->facts_html
                                                     ? new HtmlString($record->facts_html)
-                                                    : 'Widget wird nach dem Speichern generiert'
+                                                    : ($record ? 'Keine Fakten-Leiste: Nötig sind die Adresse und zwei von Öffnungszeiten, Eintritt und Anfahrt.' : 'Widget wird nach dem Speichern generiert')
                                                 ),
                                             Forms\Components\Placeholder::make('en_facts_preview')
-                                                ->label('Facts Widget Preview (EN)')
+                                                ->label('Fakten-Leiste (EN)')
                                                 ->content(fn ($record) => $record && $record->en_facts_html
                                                     ? new HtmlString($record->en_facts_html)
-                                                    : 'Widget will be generated after saving'
+                                                    : ($record ? 'Keine Fakten-Leiste: Nötig sind die Adresse und zwei von Öffnungszeiten, Eintritt und Anfahrt.' : 'Widget will be generated after saving')
                                                 ),
                                         ]),
                                 ]),

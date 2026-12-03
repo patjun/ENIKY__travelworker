@@ -412,7 +412,10 @@ class AttractionFactsWidgetTest extends TestCase
     public function test_change_is_detected(): void
     {
         Carbon::setTestNow('2026-11-14 10:00:00');
-        $attraction = $this->makeBareAttraction(['street' => 'ul. Ogrodowa 15']);
+        $attraction = $this->makeAttractionWithHours(
+            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
+            ['street' => 'ul. Ogrodowa 15', 'transit_lines' => 'Tram 1', 'en_transit_lines' => 'Tram 1']
+        );
         $attraction->generateWidgets();
         $attraction->save();
         $firstChange = $attraction->fresh()->facts_changed_at;
@@ -429,14 +432,14 @@ class AttractionFactsWidgetTest extends TestCase
         $this->assertTrue($attraction->facts_changed_at->equalTo(Carbon::parse('2026-11-14 12:00:00')));
     }
 
-    public function test_widget_map_contains_facts(): void
+    public function test_widget_map_sends_the_facts_bar_as_widget_facts(): void
     {
         $this->assertSame(
-            ['html' => 'facts_html', 'changed_at' => 'facts_changed_at', 'generator' => 'generateFactsHtml'],
+            ['html' => 'facts_html', 'changed_at' => 'facts_changed_at', 'generator' => 'generateFactsBarHtml'],
             Attraction::widgetMap('de')['widget_facts']
         );
         $this->assertSame(
-            ['html' => 'en_facts_html', 'changed_at' => 'en_facts_changed_at', 'generator' => 'generateFactsHtml'],
+            ['html' => 'en_facts_html', 'changed_at' => 'en_facts_changed_at', 'generator' => 'generateFactsBarHtml'],
             Attraction::widgetMap('en')['widget_facts']
         );
     }
@@ -535,7 +538,7 @@ class AttractionFactsWidgetTest extends TestCase
     }
 
     #[DataProvider('barRuleCases')]
-    public function test_bar_marker_follows_the_rule(bool $hasAddress, bool $hasHours, bool $hasPrice, ?string $transit, bool $expectsBar): void
+    public function test_facts_bar_follows_the_rule(bool $hasAddress, bool $hasHours, bool $hasPrice, ?string $transit, bool $expectsBar): void
     {
         $attributes = ['website' => 'https://example.com', 'en_website' => 'https://example.com', 'price_currency' => 'EUR'];
 
@@ -559,17 +562,17 @@ class AttractionFactsWidgetTest extends TestCase
             : $this->makeBareAttraction($attributes);
 
         foreach (['de', 'en'] as $language) {
-            $html = $attraction->generateFactsHtml($language);
+            $bar = $attraction->generateFactsBarHtml($language);
 
             if ($expectsBar) {
-                $this->assertStringStartsWith('<section class="am-widget am-facts" data-am-bar="1">', $html, $language);
+                $this->assertSame('<div class="am-facts-bar">'.$attraction->generateFactsHtml($language).'</div>', $bar, $language);
             } else {
-                $this->assertStringNotContainsString('data-am-bar', $html, $language);
+                $this->assertNull($bar, $language);
             }
         }
     }
 
-    public function test_bar_marker_is_counted_per_language(): void
+    public function test_facts_bar_is_decided_per_language(): void
     {
         $attraction = $this->makeAttractionWithHours(
             [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
@@ -578,11 +581,21 @@ class AttractionFactsWidgetTest extends TestCase
         $attraction->en_opening_hours = null;
         $attraction->en_transit_lines = null;
 
-        $this->assertStringContainsString('data-am-bar="1"', $attraction->generateFactsHtml('de'));
-        $this->assertStringNotContainsString('data-am-bar', $attraction->generateFactsHtml('en'));
+        $this->assertNotNull($attraction->generateFactsBarHtml('de'));
+        $this->assertNull($attraction->generateFactsBarHtml('en'));
     }
 
-    public function test_bar_marker_change_is_detected(): void
+    public function test_facts_widget_has_no_bar_marker(): void
+    {
+        $attraction = $this->makeAttractionWithHours(
+            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
+            ['street' => 'Hardenbergplatz 8', 'transit_lines' => 'U2', 'en_transit_lines' => 'U2']
+        );
+
+        $this->assertStringStartsWith('<section class="am-widget am-facts">', $attraction->generateFactsHtml('de'));
+    }
+
+    public function test_facts_bar_appearing_is_a_change(): void
     {
         Carbon::setTestNow('2026-12-03 10:00:00');
         $attraction = $this->makeAttractionWithHours(
@@ -591,16 +604,32 @@ class AttractionFactsWidgetTest extends TestCase
         );
         $attraction->generateWidgets();
         $attraction->save();
-        $firstChange = $attraction->fresh()->facts_changed_at;
-        $this->assertStringNotContainsString('data-am-bar', $attraction->fresh()->facts_html);
+        $attraction = $attraction->fresh();
+        $this->assertSame('', $attraction->facts_html);
 
         Carbon::setTestNow('2026-12-03 12:00:00');
-        $attraction = $attraction->fresh();
         $attraction->transit_lines = 'U2';
         $attraction->generateWidgets();
 
-        $this->assertStringContainsString('data-am-bar="1"', $attraction->facts_html);
-        $this->assertFalse($attraction->facts_changed_at->equalTo($firstChange));
+        $this->assertStringStartsWith('<div class="am-facts-bar"><section class="am-widget am-facts">', $attraction->facts_html);
         $this->assertTrue($attraction->facts_changed_at->equalTo(Carbon::parse('2026-12-03 12:00:00')));
+    }
+
+    public function test_unchanged_facts_bar_keeps_its_change_date(): void
+    {
+        Carbon::setTestNow('2026-12-03 10:00:00');
+        $attraction = $this->makeAttractionWithHours(
+            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
+            ['street' => 'Hardenbergplatz 8', 'transit_lines' => 'U2', 'en_transit_lines' => 'U2']
+        );
+        $attraction->generateWidgets();
+        $attraction->save();
+        $firstChange = $attraction->fresh()->facts_changed_at;
+
+        Carbon::setTestNow('2026-12-03 12:00:00');
+        $attraction = $attraction->fresh();
+        $attraction->generateWidgets();
+
+        $this->assertTrue($attraction->facts_changed_at->equalTo($firstChange));
     }
 }

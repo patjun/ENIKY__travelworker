@@ -941,20 +941,30 @@ class AttractionResourceTest extends TestCase
         $this->assertNotEmpty(collect($attraction->prices)->first()['rows'][0]['id']);
     }
 
-    public function test_edit_page_shows_the_facts_widget_previews(): void
+    public function test_edit_page_shows_the_facts_bar_previews(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
         $attraction = Attraction::factory()->create();
         $attraction->forceFill([
-            'facts_html' => '<section class="am-widget am-facts"><a>Route planen →</a></section>',
-            'en_facts_html' => '<section class="am-widget am-facts"><a>Plan route →</a></section>',
+            'facts_html' => '<div class="am-facts-bar"><section class="am-widget am-facts"><a>Route planen →</a></section></div>',
+            'en_facts_html' => '<div class="am-facts-bar"><section class="am-widget am-facts"><a>Plan route →</a></section></div>',
         ])->saveQuietly();
 
         Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
-            ->assertSee('Facts Widget Preview (DE)')
-            ->assertSee('Facts Widget Preview (EN)')
+            ->assertSee('Fakten-Leiste (DE)')
+            ->assertSee('Fakten-Leiste (EN)')
             ->assertSee('Route planen →', false)
             ->assertSee('Plan route →', false);
+    }
+
+    public function test_facts_bar_preview_explains_why_there_is_no_bar(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+        $attraction->forceFill(['facts_html' => null, 'en_facts_html' => null])->saveQuietly();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Keine Fakten-Leiste: Nötig sind die Adresse und zwei von Öffnungszeiten, Eintritt und Anfahrt.');
     }
 
     public function test_transit_and_parking_can_be_saved_and_appear_in_the_facts_widget(): void
@@ -981,6 +991,7 @@ class AttractionResourceTest extends TestCase
             $this->assertSame($value, $attraction->{$column});
         }
 
+        $this->assertStringContainsString('<div class="am-facts-bar">', $attraction->facts_html);
         $this->assertStringContainsString('<dt>Anfahrt</dt>', $attraction->facts_html);
         $this->assertStringContainsString('Parking: Car park at the zoo', $attraction->en_facts_html);
     }
