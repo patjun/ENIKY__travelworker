@@ -38,7 +38,7 @@ class AttractionChangeTrackingTest extends TestCase
             $en['json_ld']
         );
         $this->assertSame(
-            ['widget_contact', 'widget_rating', 'widget_opening_hours', 'widget_prices', 'widget_accessibility', 'json_ld'],
+            ['widget_contact', 'widget_rating', 'widget_opening_hours', 'widget_prices', 'widget_accessibility', 'widget_facts', 'json_ld'],
             array_keys($de)
         );
     }
