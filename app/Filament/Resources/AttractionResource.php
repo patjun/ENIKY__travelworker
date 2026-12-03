@@ -275,6 +275,44 @@ class AttractionResource extends Resource
                                                 ]),
                                         ]),
                                 ]),
+                            Forms\Components\Section::make('Anreise')
+                                ->description('Anfahrt und Parken für die Fakten-Leiste. Immer DE und EN ausfüllen.')
+                                ->schema([
+                                    Forms\Components\Grid::make(2)
+                                        ->schema([
+                                            Forms\Components\Group::make([
+                                                Forms\Components\Textarea::make('transit_lines')
+                                                    ->label('Linien (DE)')
+                                                    ->placeholder('z. B. U2, Bus 100')
+                                                    ->rows(2)
+                                                    ->requiredWith('en_transit_lines'),
+                                                Forms\Components\Textarea::make('transit_stop')
+                                                    ->label('Haltestelle (DE)')
+                                                    ->placeholder('z. B. Zoologischer Garten')
+                                                    ->rows(2)
+                                                    ->requiredWith('en_transit_stop'),
+                                                Forms\Components\Textarea::make('parking')
+                                                    ->label('Parken (DE)')
+                                                    ->placeholder('z. B. Parkhaus am Haupteingang')
+                                                    ->rows(2)
+                                                    ->requiredWith('en_parking'),
+                                            ]),
+                                            Forms\Components\Group::make([
+                                                Forms\Components\Textarea::make('en_transit_lines')
+                                                    ->label('Lines (EN)')
+                                                    ->rows(2)
+                                                    ->requiredWith('transit_lines'),
+                                                Forms\Components\Textarea::make('en_transit_stop')
+                                                    ->label('Stop (EN)')
+                                                    ->rows(2)
+                                                    ->requiredWith('transit_stop'),
+                                                Forms\Components\Textarea::make('en_parking')
+                                                    ->label('Parking (EN)')
+                                                    ->rows(2)
+                                                    ->requiredWith('parking'),
+                                            ]),
+                                        ]),
+                                ]),
                             Forms\Components\Section::make('Google Places')
                                 ->description('Google Places API integration')
                                 ->collapsible()
@@ -630,6 +668,7 @@ class AttractionResource extends Resource
                                         ]),
                                     Forms\Components\Repeater::make('prices')
                                         ->label('Price sections')
+                                        ->helperText('Die erste Zeile erscheint in der Fakten-Leiste, Einzelpreis zuerst.')
                                         ->schema([
                                             Forms\Components\Grid::make(4)
                                                 ->schema([

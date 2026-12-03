@@ -957,6 +957,87 @@ class AttractionResourceTest extends TestCase
             ->assertSee('Plan route →', false);
     }
 
+    public function test_transit_and_parking_can_be_saved_and_appear_in_the_facts_widget(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+        $transit = [
+            'transit_lines' => 'U2, Bus 100',
+            'en_transit_lines' => 'U2, bus 100',
+            'transit_stop' => 'Zoologischer Garten',
+            'en_transit_stop' => 'Zoologischer Garten',
+            'parking' => 'Parkhaus am Zoo',
+            'en_parking' => 'Car park at the zoo',
+        ];
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm($transit)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $attraction = $attraction->fresh();
+
+        foreach ($transit as $column => $value) {
+            $this->assertSame($value, $attraction->{$column});
+        }
+
+        $this->assertStringContainsString('<dt>Anfahrt</dt>', $attraction->facts_html);
+        $this->assertStringContainsString('Parking: Car park at the zoo', $attraction->en_facts_html);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function transitCounterpartCases(): array
+    {
+        return [
+            'lines DE without EN' => ['transit_lines', 'en_transit_lines'],
+            'lines EN without DE' => ['en_transit_lines', 'transit_lines'],
+            'stop DE without EN' => ['transit_stop', 'en_transit_stop'],
+            'stop EN without DE' => ['en_transit_stop', 'transit_stop'],
+            'parking DE without EN' => ['parking', 'en_parking'],
+            'parking EN without DE' => ['en_parking', 'parking'],
+        ];
+    }
+
+    #[DataProvider('transitCounterpartCases')]
+    public function test_transit_field_requires_its_counterpart_language(string $filledField, string $missingField): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm([$filledField => 'Wert', $missingField => null])
+            ->call('save')
+            ->assertHasFormErrors([$missingField => 'required_with']);
+    }
+
+    public function test_transit_section_sits_in_the_location_tab(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        $form = Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Anreise')
+            ->instance()
+            ->form;
+        $locationTab = collect($form->getFlatComponents())->whereInstanceOf(Tab::class)->values()[0];
+        $fields = $locationTab->getChildComponentContainer()->getFlatFields();
+
+        foreach (['transit_lines', 'en_transit_lines', 'transit_stop', 'en_transit_stop', 'parking', 'en_parking'] as $field) {
+            $this->assertArrayHasKey($field, $fields);
+        }
+    }
+
+    public function test_price_sections_explain_which_row_reaches_the_facts_bar(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Die erste Zeile erscheint in der Fakten-Leiste, Einzelpreis zuerst.');
+    }
+
     public function test_row_needs_amount_unless_it_is_free(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));

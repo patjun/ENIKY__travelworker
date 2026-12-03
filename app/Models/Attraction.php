@@ -36,6 +36,7 @@ class Attraction extends Model
         'price_valid_from', 'price_ticket_url', 'prices_html', 'en_prices_html',
         'prices_changed_at', 'en_prices_changed_at',
         'facts_html', 'en_facts_html', 'facts_changed_at', 'en_facts_changed_at',
+        'transit_lines', 'en_transit_lines', 'transit_stop', 'en_transit_stop', 'parking', 'en_parking',
     ];
 
     /**
@@ -503,14 +504,20 @@ class Attraction extends Model
      *
      * Every season is rendered; the plugin script shows the one valid today, the
      * block rendered without `am-facts-inactive` is only a date-independent default.
+     *
+     * `data-am-bar="1"` marks widgets with enough data for the facts bar below
+     * „Kurz gesagt“: the address plus at least two of opening hours, admission and
+     * transit (lines or stop; parking alone does not count).
      */
     public function generateFactsHtml(string $language = 'de'): ?string
     {
         $isEnglish = $language === 'en';
 
-        $cells = $this->renderFactsAddressCell($language)
-            .$this->renderFactsHoursCell($language)
-            .$this->renderFactsPriceCell($language);
+        $addressCell = $this->renderFactsAddressCell($language);
+        $hoursCell = $this->renderFactsHoursCell($language);
+        $priceCell = $this->renderFactsPriceCell($language);
+        $transitCell = $this->renderFactsTransitCell($language);
+        $cells = $addressCell.$hoursCell.$priceCell.$transitCell;
 
         $website = $isEnglish ? ($this->en_website ?: $this->website) : $this->website;
 
@@ -518,7 +525,10 @@ class Attraction extends Model
             return null;
         }
 
-        $html = "<section class=\"am-widget am-facts\">\n";
+        $countingCells = array_filter([$hoursCell !== '', $priceCell !== '', $this->hasTransitConnection($language)]);
+        $barAttribute = $addressCell !== '' && count($countingCells) >= 2 ? ' data-am-bar="1"' : '';
+
+        $html = "<section class=\"am-widget am-facts\"{$barAttribute}>\n";
 
         if ($cells !== '') {
             $html .= "  <dl class=\"am-facts-grid\">\n{$cells}  </dl>\n";
@@ -585,11 +595,16 @@ class Attraction extends Model
 
         foreach ($seasons as $index => $season) {
             $isDated = ! ($season['is_year_round'] ?? false) && ! empty($season['start_date']) && ! empty($season['end_date']);
-            $lines = array_map('e', $this->compactDayLines(
+            $content = '<span class="am-facts-schedule">';
+
+            foreach ($this->compactDayLines(
                 $this->transformManualOpeningHoursToTimetable($season['time_slots'] ?? []),
                 $isEnglish
-            ));
-            $content = implode('<br>', $lines);
+            ) as [$days, $time]) {
+                $content .= '<span class="am-facts-day">'.e($days).'</span><span class="am-facts-time">'.e($time).'</span>';
+            }
+
+            $content .= '</span>';
 
             if ($isDated) {
                 $dateRange = $this->formatDateRange($season['start_date'], $season['end_date'], $language);
@@ -598,7 +613,7 @@ class Attraction extends Model
                     : $dateRange;
 
                 if ($title !== '') {
-                    $content = '<span class="am-facts-season-title">'.e($title).'</span><br>'.$content;
+                    $content = '<span class="am-facts-season-title">'.e($title).'</span>'.$content;
                 }
             }
 
@@ -634,7 +649,7 @@ class Attraction extends Model
             $hasSeasonDates = ! empty($section['start_date']) && ! empty($section['end_date']);
 
             $blocks .= $this->renderFactsSeasonBlock(
-                e($label !== null ? "{$amount} ({$label})" : $amount),
+                '<strong>'.e($amount).'</strong>'.($label !== null ? ' '.e($label) : ''),
                 $blocks !== '',
                 $hasSeasonDates ? $section['start_date'] : null,
                 $hasSeasonDates ? $section['end_date'] : null
@@ -653,6 +668,42 @@ class Attraction extends Model
 
         return '    <div class="am-facts-cell am-facts-price"><dt class="am-facts-price-label">'
             .($isEnglish ? 'Admission' : 'Eintritt').'</dt>'.$blocks."</div>\n";
+    }
+
+    private function renderFactsTransitCell(string $language): string
+    {
+        $isEnglish = $language === 'en';
+        $prefix = $isEnglish ? 'en_' : '';
+        $lines = $this->{$prefix.'transit_lines'};
+        $stop = $this->{$prefix.'transit_stop'};
+        $parking = $this->{$prefix.'parking'};
+
+        if (blank($lines) && blank($stop) && blank($parking)) {
+            return '';
+        }
+
+        $content = filled($lines) ? '<dd>'.nl2br(e($lines)).'</dd>' : '';
+
+        if (filled($stop)) {
+            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Stop ' : 'Haltestelle ').e($stop).'</dd>';
+        }
+
+        if (filled($parking)) {
+            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Parking: ' : 'Parken: ').e($parking).'</dd>';
+        }
+
+        return '    <div class="am-facts-cell am-facts-transit"><dt>'.($isEnglish ? 'Getting there' : 'Anfahrt').'</dt>'
+            .$content."</div>\n";
+    }
+
+    /**
+     * Whether the language has public transport data (lines or stop); parking does not count.
+     */
+    private function hasTransitConnection(string $language): bool
+    {
+        $prefix = $language === 'en' ? 'en_' : '';
+
+        return filled($this->{$prefix.'transit_lines'}) || filled($this->{$prefix.'transit_stop'});
     }
 
     /**
@@ -687,10 +738,11 @@ class Attraction extends Model
     }
 
     /**
-     * Groups days with equal opening times, e.g. ["Mo geschlossen", "Di–Do 9–17 Uhr"].
+     * Groups days with equal opening times as pairs of days and times,
+     * e.g. [["Mo", "geschlossen"], ["Di–Do", "9–17 Uhr"]].
      *
      * @param  array<string, array<int, array<string, mixed>>>  $timetable
-     * @return list<string>
+     * @return list<array{0: string, 1: string}>
      */
     private function compactDayLines(array $timetable, bool $isEnglish): array
     {
@@ -710,7 +762,7 @@ class Attraction extends Model
         $distinctValues = array_unique($valuesByDay);
 
         if (count($distinctValues) === 1 && reset($distinctValues) !== $closedText) {
-            return [($isEnglish ? 'Daily' : 'Täglich').' '.reset($distinctValues)];
+            return [[$isEnglish ? 'Daily' : 'Täglich', reset($distinctValues)]];
         }
 
         $dayIndexesByValue = [];
@@ -741,7 +793,7 @@ class Attraction extends Model
             }
 
             $runs[] = $runStart === $previous ? $labels[$runStart] : $labels[$runStart].'–'.$labels[$previous];
-            $lines[] = implode(', ', $runs).' '.$value;
+            $lines[] = [implode(', ', $runs), (string) $value];
         }
 
         return $lines;
