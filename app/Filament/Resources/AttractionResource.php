@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\FactsTopic;
+use App\Filament\Actions\CopyAttractionAction;
 use App\Filament\Actions\SyncAttractionsAction;
 use App\Filament\Actions\TranslatePricesAction;
 use App\Filament\Resources\AttractionResource\Pages;
@@ -1370,6 +1371,7 @@ class AttractionResource extends Resource
             ])
             ->actions([
                 SyncAttractionsAction::row(),
+                CopyAttractionAction::row(),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()
                     ->visible(fn ($record) => static::canDelete($record)),

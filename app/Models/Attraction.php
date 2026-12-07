@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Attraction extends Model
@@ -129,6 +130,37 @@ class Attraction extends Model
             'widget_facts' => ['html' => "{$prefix}facts_html", 'changed_at' => "{$prefix}facts_changed_at", 'generator' => 'generateFactsBarHtml'],
             'json_ld' => ['html' => "{$prefix}structured_data", 'changed_at' => "{$prefix}structured_data_changed_at", 'generator' => 'generateStructuredData'],
         ];
+    }
+
+    /**
+     * Copies the attraction with „Kopie “ before the German name, including its
+     * accessibility features. The copy is new for WordPress and DataForSEO and
+     * gets its own widgets.
+     */
+    public function duplicate(): self
+    {
+        $widgetColumns = collect(['de', 'en'])
+            ->flatMap(fn (string $language): array => self::widgetMap($language))
+            ->flatMap(fn (array $definition): array => [$definition['html'], $definition['changed_at']])
+            ->all();
+
+        return DB::transaction(function () use ($widgetColumns): self {
+            $copy = $this->replicate([
+                'wp_de_id', 'wp_en_id', 'wp_de_last_sync', 'wp_en_last_sync',
+                'task_id', 'en_task_id', 'job_status', 'en_job_status',
+                'post_attempts', 'get_attempts', 'en_post_attempts', 'en_get_attempts',
+                ...$widgetColumns,
+            ]);
+            $copy->name = 'Kopie '.$this->name;
+            $copy->save();
+            $copy->accessibilityAttributes()->sync($this->accessibilityAttributes()->pluck('accessibility_attributes.id'));
+
+            $copy->setRelations([]);
+            $copy->generateWidgets();
+            $copy->save();
+
+            return $copy;
+        });
     }
 
     /**

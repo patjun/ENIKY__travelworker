@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\AttractionResource\Pages;
 
+use App\Filament\Actions\CopyAttractionAction;
 use App\Filament\Actions\SyncAttractionsAction;
 use App\Filament\Resources\AttractionResource;
 use Filament\Actions;
@@ -15,6 +16,7 @@ class EditAttraction extends EditRecord
     {
         return [
             SyncAttractionsAction::page(),
+            CopyAttractionAction::page(),
             Actions\DeleteAction::make(),
         ];
     }
