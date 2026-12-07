@@ -1229,7 +1229,8 @@ class AttractionResourceTest extends TestCase
             ->assertSee('.am-facts .am-facts-rating strong{', false)
             ->assertSee('.am-facts .am-facts-stars .am-star-full{', false)
             ->assertSee('.am-facts .am-facts-contact a{overflow-wrap:anywhere}', false)
-            ->assertSee('.am-facts .am-facts-check .am-mark{', false);
+            ->assertSee('.am-facts .am-facts-check .am-mark{', false)
+            ->assertDontSee("\u{FEFF}", false);
     }
 
     public function test_row_needs_amount_unless_it_is_free(): void
