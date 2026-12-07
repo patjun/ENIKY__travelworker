@@ -638,6 +638,33 @@ class Attraction extends Model
     }
 
     /**
+     * The three most important topics (`FactsTopic::byPriority()`) with data in
+     * DE and EN, two if only two have data, otherwise null. Uses the manual
+     * opening hours like `generateWidgets()` without changing the attraction.
+     *
+     * @return list<FactsTopic>|null
+     */
+    public function suggestedFactsTopics(): ?array
+    {
+        $candidate = clone $this;
+        $candidate->applyManualOpeningHours();
+
+        $topics = [];
+
+        foreach (FactsTopic::byPriority() as $topic) {
+            if ($candidate->renderFactsCell($topic, 'de') !== '' && $candidate->renderFactsCell($topic, 'en') !== '') {
+                $topics[] = $topic;
+            }
+
+            if (count($topics) === 3) {
+                break;
+            }
+        }
+
+        return count($topics) >= 2 ? $topics : null;
+    }
+
+    /**
      * Two or three different known topics, or null.
      *
      * @return list<FactsTopic>|null
