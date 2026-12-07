@@ -10,7 +10,7 @@ use Filament\Tables\Actions\Action as TableAction;
 
 class CopyAttractionAction
 {
-    private const MODAL_DESCRIPTION = 'Legt eine neue Attraktion mit allen Daten an. Vor dem Titel steht „Kopie “. Danach öffnet sich die Kopie.';
+    private const MODAL_DESCRIPTION = 'Legt eine neue Attraktion mit allen Daten an. Vor dem Titel steht „Kopie “ bzw. „Copy “. Danach öffnet sich die Kopie.';
 
     /**
      * Button on the edit page that copies the attraction and opens the copy.

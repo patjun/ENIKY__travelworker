@@ -133,7 +133,7 @@ class Attraction extends Model
     }
 
     /**
-     * Copies the attraction with „Kopie “ before the German name, including its
+     * Copies the attraction with „Kopie “ before the German and „Copy “ before the English name, including its
      * accessibility features. The copy is new for WordPress and DataForSEO and
      * gets its own widgets.
      */
@@ -152,6 +152,7 @@ class Attraction extends Model
                 ...$widgetColumns,
             ]);
             $copy->name = 'Kopie '.$this->name;
+            $copy->en_name = filled($this->en_name) ? 'Copy '.$this->en_name : $this->en_name;
             $copy->save();
             $copy->accessibilityAttributes()->sync($this->accessibilityAttributes()->pluck('accessibility_attributes.id'));
 

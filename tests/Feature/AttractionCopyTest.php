@@ -57,7 +57,7 @@ class AttractionCopyTest extends TestCase
 
         $this->assertNotSame($original->id, $copy->id);
         $this->assertSame('Kopie Zoo Berlin', $copy->name);
-        $this->assertSame('Berlin Zoo', $copy->en_name);
+        $this->assertSame('Copy Berlin Zoo', $copy->en_name);
         $this->assertSame($original->city_id, $copy->city_id);
         $this->assertSame($original->street, $copy->street);
         $this->assertSame($original->prices, $copy->prices);
@@ -100,6 +100,14 @@ class AttractionCopyTest extends TestCase
 
         $this->assertSame($before, $original->fresh()->getAttributes());
         $this->assertCount(2, $original->fresh()->accessibilityAttributes);
+    }
+
+    public function test_copy_without_english_name_keeps_it_empty(): void
+    {
+        $original = $this->makeSyncedAttraction();
+        $original->update(['en_name' => null]);
+
+        $this->assertNull($original->duplicate()->en_name);
     }
 
     public function test_list_row_action_copies_and_opens_the_copy(): void
