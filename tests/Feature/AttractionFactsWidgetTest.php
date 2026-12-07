@@ -111,13 +111,13 @@ class AttractionFactsWidgetTest extends TestCase
      */
     private function schedule(array $pairs): string
     {
-        $html = '<span class="am-facts-schedule">';
+        $spans = [];
 
         foreach ($pairs as $days => $time) {
-            $html .= '<span class="am-facts-day">'.$days.'</span><span class="am-facts-time">'.$time.'</span>';
+            $spans[] = '<span class="am-facts-day">'.$days.'</span> <span class="am-facts-time">'.$time.'</span>';
         }
 
-        return $html.'</span>';
+        return '<span class="am-facts-schedule">'.implode(' ', $spans).'</span>';
     }
 
     public function test_address_and_route_link(): void
@@ -168,6 +168,20 @@ class AttractionFactsWidgetTest extends TestCase
 
         $this->assertStringContainsString('<dt>Öffnungszeiten</dt>', $html);
         $this->assertStringContainsString($this->schedule(['Mo' => 'geschlossen', 'Di–Do' => '9–17 Uhr', 'Fr–So' => '11–19 Uhr']), $html);
+    }
+
+    public function test_hours_stay_readable_as_plain_text(): void
+    {
+        $attraction = $this->makeAttractionWithHours([
+            $this->season([
+                $this->slot(['tuesday', 'wednesday', 'thursday'], '09:00', '17:00'),
+                $this->slot(['friday', 'saturday', 'sunday'], '11:00', '19:00'),
+            ], '04-01', '10-31', 'Sommer'),
+        ]);
+
+        $text = strip_tags($attraction->generateFactsHtml('de'));
+
+        $this->assertStringContainsString('Sommer (01.04. - 31.10.) Mo geschlossen Di–Do 9–17 Uhr Fr–So 11–19 Uhr', $text);
     }
 
     public function test_non_consecutive_days_and_split_slots(): void
@@ -223,7 +237,7 @@ class AttractionFactsWidgetTest extends TestCase
         $this->assertSame(2, substr_count($html, 'am-facts-season"') + substr_count($html, 'am-facts-season '));
         $this->assertSame(1, substr_count($html, 'am-facts-inactive'));
         $this->assertMatchesRegularExpression(
-            '/<dd class="am-facts-season am-facts-inactive" data-season-start="04-01" data-season-end="10-31"><span class="am-facts-season-title">Sommer \(01\.04\. - 31\.10\.\)<\/span><span class="am-facts-schedule">/',
+            '/<dd class="am-facts-season am-facts-inactive" data-season-start="04-01" data-season-end="10-31"><span class="am-facts-season-title">Sommer \(01\.04\. - 31\.10\.\)<\/span> <span class="am-facts-schedule">/',
             $html
         );
         $this->assertStringContainsString('<dd class="am-facts-season">'.$this->schedule(['Mo' => '9–17 Uhr', 'Di–So' => 'geschlossen']).'</dd>', $html);
@@ -516,6 +530,19 @@ class AttractionFactsWidgetTest extends TestCase
 
         $this->assertStringContainsString('<dd>U2<br />'."\n".'&lt;script&gt;x&lt;/script&gt;</dd>', $html);
         $this->assertStringNotContainsString('<script>', $html);
+    }
+
+    public function test_stop_and_parking_keep_line_breaks(): void
+    {
+        $attraction = $this->makeBareAttraction([
+            'transit_stop' => "Zoologischer Garten\n<b>Ausgang Nord</b>",
+            'parking' => "Parkhaus am Zoo\nab 2 € pro Stunde",
+        ]);
+
+        $html = $attraction->generateFactsHtml('de');
+
+        $this->assertStringContainsString('<dd class="am-facts-note">Haltestelle Zoologischer Garten<br />'."\n".'&lt;b&gt;Ausgang Nord&lt;/b&gt;</dd>', $html);
+        $this->assertStringContainsString('<dd class="am-facts-note">Parken: Parkhaus am Zoo<br />'."\n".'ab 2 € pro Stunde</dd>', $html);
     }
 
     /**

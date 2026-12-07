@@ -614,16 +614,16 @@ class Attraction extends Model
 
         foreach ($seasons as $index => $season) {
             $isDated = ! ($season['is_year_round'] ?? false) && ! empty($season['start_date']) && ! empty($season['end_date']);
-            $content = '<span class="am-facts-schedule">';
+            $pairs = [];
 
             foreach ($this->compactDayLines(
                 $this->transformManualOpeningHoursToTimetable($season['time_slots'] ?? []),
                 $isEnglish
             ) as [$days, $time]) {
-                $content .= '<span class="am-facts-day">'.e($days).'</span><span class="am-facts-time">'.e($time).'</span>';
+                $pairs[] = '<span class="am-facts-day">'.e($days).'</span> <span class="am-facts-time">'.e($time).'</span>';
             }
 
-            $content .= '</span>';
+            $content = '<span class="am-facts-schedule">'.implode(' ', $pairs).'</span>';
 
             if ($isDated) {
                 $dateRange = $this->formatDateRange($season['start_date'], $season['end_date'], $language);
@@ -632,7 +632,7 @@ class Attraction extends Model
                     : $dateRange;
 
                 if ($title !== '') {
-                    $content = '<span class="am-facts-season-title">'.e($title).'</span>'.$content;
+                    $content = '<span class="am-facts-season-title">'.e($title).'</span> '.$content;
                 }
             }
 
@@ -704,11 +704,11 @@ class Attraction extends Model
         $content = filled($lines) ? '<dd>'.nl2br(e($lines)).'</dd>' : '';
 
         if (filled($stop)) {
-            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Stop ' : 'Haltestelle ').e($stop).'</dd>';
+            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Stop ' : 'Haltestelle ').nl2br(e($stop)).'</dd>';
         }
 
         if (filled($parking)) {
-            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Parking: ' : 'Parken: ').e($parking).'</dd>';
+            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Parking: ' : 'Parken: ').nl2br(e($parking)).'</dd>';
         }
 
         return '    <div class="am-facts-cell am-facts-transit"><dt>'.($isEnglish ? 'Getting there' : 'Anfahrt').'</dt>'
