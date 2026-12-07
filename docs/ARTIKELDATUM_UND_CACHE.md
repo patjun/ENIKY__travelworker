@@ -113,7 +113,7 @@ Das frühere „zur Erfassung des Ausgangszustands neu generieren“ gilt nicht 
 
 ### Einführung der Fakten-Leiste
 
-Das Fakten-Widget hat keinen Shortcode (mehr). Es erscheint als Leiste unter der Box „Kurz gesagt“ in Beiträgen, deren Feld „Attraktion für die Fakten-Leiste“ (Post-Meta `am_facts_bar_attraction`) die Attraktion enthält, `widget_facts` enthält das komplette HTML der Leiste (`Attraction::generateFactsBarHtml()`, mit Wrapper `<div class="am-facts-bar">`) und ist leer, wenn die Attraktion zu wenig Daten hat. WordPress gibt es unverändert aus und prüft nichts selbst. `facts_changed_at` datiert genau diese Beiträge.
+Das Fakten-Widget hat den Shortcode `[attraction_facts id="…"]` und erscheint außerdem als Leiste unter der Box „Kurz gesagt“ in Beiträgen, deren Feld „Attraktion für die Fakten-Leiste“ (Post-Meta `am_facts_bar_attraction`) die Attraktion enthält, `widget_facts` enthält das komplette HTML der Leiste (`Attraction::generateFactsBarHtml()`, mit Wrapper `<div class="am-facts-bar">`) und ist leer, wenn im Tab „Fakten“ keine Themen gewählt sind. WordPress gibt es unverändert aus und prüft nichts selbst. `facts_changed_at` datiert Beiträge mit dem Shortcode und Beiträge mit der Leiste.
 
 Reihenfolge beim Ausrollen:
 
@@ -175,7 +175,7 @@ Die Vorschau im Admin steht im Tab „Location“ neben der Kontakt-Vorschau (`f
 
 ## Plugin-Seite
 
-- Betroffene Beiträge: Veröffentlichte Beiträge und Seiten (`post`, `page`, Status `publish`), in deren `post_content` oder `wp_postmeta.meta_value` (alle Meta-Keys) der passende Shortcode (`attraction_contact`, `attraction_rating`, `attraction_hours`, `attraction_prices`, `attraction_accessibility`) mit exakt dieser ID steht (`id="42"`, `id='42'`, `id=42`, auch mit Backslash maskierte Anführungszeichen in JSON/serialisierten Meta-Werten; `id="4"` trifft nicht `42`). Entwürfe und Revisionen werden ignoriert.
+- Betroffene Beiträge: Veröffentlichte Beiträge und Seiten (`post`, `page`, Status `publish`), in deren `post_content` oder `wp_postmeta.meta_value` (alle Meta-Keys) der passende Shortcode (`attraction_contact`, `attraction_rating`, `attraction_hours`, `attraction_prices`, `attraction_accessibility`, `attraction_facts`) mit exakt dieser ID steht (`id="42"`, `id='42'`, `id=42`, auch mit Backslash maskierte Anführungszeichen in JSON/serialisierten Meta-Werten; `id="4"` trifft nicht `42`). Entwürfe und Revisionen werden ignoriert.
 - Fakten-Leiste: Bei `widget_facts_changed_at` werden veröffentlichte Beiträge (`post`) mit `am_facts_bar_attraction` = ID datiert und ihr Cache geleert; bei `json_ld_changed_at` wird ihr Cache geleert (die Leiste gibt das JSON-LD der Attraktion mit aus).
 - Datum: `post_modified` und `post_modified_gmt` werden direkt per `$wpdb->update` auf das gesendete `changed_at` gesetzt, nie rückwärts (nur wenn jünger als das bisherige `post_modified_gmt`). Kein `wp_update_post()`, damit keine Revisionen und keine `save_post`-Hooks anderer Plugins ausgelöst werden.
 - Cache: `clean_post_cache()` und, falls vorhanden, `rocket_clean_post()` je betroffenem Beitrag. Ohne WP Rocket kein Fehler.
