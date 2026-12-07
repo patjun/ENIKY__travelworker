@@ -19,6 +19,22 @@ class EditAttraction extends EditRecord
         ];
     }
 
+    protected function afterValidate(): void
+    {
+        AttractionResource::validateFactsTopics(clone $this->getRecord(), $this->form->getRawState());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['facts_topics'] = AttractionResource::normalizeFactsTopics($data['facts_topics'] ?? null);
+
+        return $data;
+    }
+
     protected function afterSave(): void
     {
         // Generate widgets after saving

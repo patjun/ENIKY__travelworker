@@ -62,7 +62,10 @@ class AttractionChangeTrackingTest extends TestCase
     public function test_first_generation_marks_every_widget_as_changed(): void
     {
         Carbon::setTestNow('2026-10-12 10:00:00');
-        $attraction = Attraction::factory()->withPrices()->create(['manual_opening_hours' => $this->hours('09:00', '17:00')]);
+        $attraction = Attraction::factory()->withPrices()->create([
+            'manual_opening_hours' => $this->hours('09:00', '17:00'),
+            'facts_topics' => ['address', 'opening_hours', 'admission'],
+        ]);
 
         $attraction->generateWidgets();
 

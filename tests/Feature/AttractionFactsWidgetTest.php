@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\FactsTopic;
+use App\Models\AccessibilityAttribute;
 use App\Models\Attraction;
 use App\Models\City;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,6 +14,8 @@ use Tests\TestCase;
 class AttractionFactsWidgetTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const HOURS_ADDRESS_TRANSIT = ['opening_hours', 'address', 'transit'];
 
     protected function setUp(): void
     {
@@ -428,7 +432,7 @@ class AttractionFactsWidgetTest extends TestCase
         Carbon::setTestNow('2026-11-14 10:00:00');
         $attraction = $this->makeAttractionWithHours(
             [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
-            ['street' => 'ul. Ogrodowa 15', 'transit_lines' => 'Tram 1', 'en_transit_lines' => 'Tram 1']
+            ['street' => 'ul. Ogrodowa 15', 'transit_lines' => 'Tram 1', 'en_transit_lines' => 'Tram 1', 'facts_topics' => self::HOURS_ADDRESS_TRANSIT]
         );
         $attraction->generateWidgets();
         $attraction->save();
@@ -546,96 +550,222 @@ class AttractionFactsWidgetTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: bool, 1: bool, 2: bool, 3: string|null, 4: bool}>
+     * Attraction with data for every topic in both languages.
+     *
+     * @param  array<string, mixed>  $attributes
      */
-    public static function barRuleCases(): array
+    private function makeCompleteAttraction(array $attributes = []): Attraction
     {
-        return [
-            'address + hours + price' => [true, true, true, null, true],
-            'address + hours + lines' => [true, true, false, 'lines', true],
-            'address + price + stop' => [true, false, true, 'stop', true],
-            'address + all three' => [true, true, true, 'lines', true],
-            'address + hours only' => [true, true, false, null, false],
-            'address + price only' => [true, false, true, null, false],
-            'address + lines only' => [true, false, false, 'lines', false],
-            'address + hours + parking only' => [true, true, false, 'parking', false],
-            'no address, all three' => [false, true, true, 'lines', false],
-            'address only' => [true, false, false, null, false],
-        ];
+        $attraction = $this->makeAttractionWithHours([$this->season([$this->slot(['monday'], '09:00', '17:00')])], array_merge([
+            'name' => 'Zoo',
+            'en_name' => 'Zoo',
+            'street' => 'Hardenbergplatz 8',
+            'website' => 'https://zoo.example/de',
+            'en_website' => 'https://zoo.example/en',
+            'email' => 'info@zoo.example',
+            'price_currency' => 'EUR',
+            'prices' => [$this->priceGroup([$this->priceRow(17)])],
+            'transit_lines' => 'U2',
+            'en_transit_lines' => 'U2',
+            'rating_value' => 4.6,
+            'rating_votes_count' => 1200,
+        ], $attributes));
+        $attraction->accessibilityAttributes()->attach(
+            AccessibilityAttribute::factory()->create(['name_de' => 'Aufzug', 'name_en' => 'Lift'])
+        );
+
+        return $attraction->load('accessibilityAttributes');
     }
 
-    #[DataProvider('barRuleCases')]
-    public function test_facts_bar_follows_the_rule(bool $hasAddress, bool $hasHours, bool $hasPrice, ?string $transit, bool $expectsBar): void
+    public function test_bar_shows_the_three_chosen_topics_in_their_order(): void
     {
-        $attributes = ['website' => 'https://example.com', 'en_website' => 'https://example.com', 'price_currency' => 'EUR'];
-
-        if ($hasAddress) {
-            $attributes['street'] = 'Hardenbergplatz 8';
-        }
-
-        if ($hasPrice) {
-            $attributes['prices'] = [$this->priceGroup([$this->priceRow(17)])];
-        }
-
-        $transitColumns = ['lines' => 'transit_lines', 'stop' => 'transit_stop', 'parking' => 'parking'];
-
-        if ($transit !== null) {
-            $attributes[$transitColumns[$transit]] = 'Wert';
-            $attributes['en_'.$transitColumns[$transit]] = 'Value';
-        }
-
-        $attraction = $hasHours
-            ? $this->makeAttractionWithHours([$this->season([$this->slot(['monday'], '09:00', '17:00')])], $attributes)
-            : $this->makeBareAttraction($attributes);
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['transit', 'address', 'rating']]);
 
         foreach (['de', 'en'] as $language) {
             $bar = $attraction->generateFactsBarHtml($language);
 
-            if ($expectsBar) {
-                $this->assertSame('<div class="am-facts-bar">'.$attraction->generateFactsHtml($language).'</div>', $bar, $language);
-            } else {
-                $this->assertNull($bar, $language);
-            }
+            $this->assertStringStartsWith('<div class="am-facts-bar"><section class="am-widget am-facts">', $bar, $language);
+            $this->assertStringEndsWith('</section></div>', $bar, $language);
+            $this->assertSame(3, substr_count($bar, 'class="am-facts-cell '), $language);
+            $this->assertTrue(
+                strpos($bar, 'am-facts-transit') < strpos($bar, 'am-facts-address')
+                && strpos($bar, 'am-facts-address') < strpos($bar, 'am-facts-rating'),
+                $language
+            );
+            $this->assertStringNotContainsString('am-facts-hours', $bar, $language);
+            $this->assertStringNotContainsString('am-facts-price', $bar, $language);
+            $this->assertStringContainsString('am-facts-more', $bar, $language);
         }
     }
 
-    public function test_facts_bar_is_decided_per_language(): void
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public static function incompleteTopicCases(): array
     {
-        $attraction = $this->makeAttractionWithHours(
-            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
-            ['street' => 'Hardenbergplatz 8', 'transit_lines' => 'U2']
-        );
-        $attraction->en_opening_hours = null;
-        $attraction->en_transit_lines = null;
+        return [
+            'none' => [null],
+            'empty' => [[]],
+            'two' => [['address', 'rating']],
+            'four' => [['address', 'rating', 'contact', 'transit']],
+            'duplicate' => [['address', 'address', 'rating']],
+            'unknown' => [['address', 'rating', 'weather']],
+            'gap' => [['address', null, 'rating']],
+        ];
+    }
 
-        $this->assertNotNull($attraction->generateFactsBarHtml('de'));
+    #[DataProvider('incompleteTopicCases')]
+    public function test_without_three_different_topics_there_is_no_bar(mixed $topics): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => $topics]);
+
+        $this->assertNull($attraction->generateFactsBarHtml('de'));
         $this->assertNull($attraction->generateFactsBarHtml('en'));
+    }
+
+    public function test_topic_without_data_gives_no_bar_and_is_reported_per_language(): void
+    {
+        $attraction = $this->makeCompleteAttraction([
+            'facts_topics' => ['address', 'admission', 'transit'],
+            'prices' => null,
+            'en_transit_lines' => null,
+        ]);
+
+        $this->assertNull($attraction->generateFactsBarHtml('de'));
+        $this->assertNull($attraction->generateFactsBarHtml('en'));
+        $this->assertEquals([
+            ['topic' => FactsTopic::Admission, 'language' => 'de'],
+            ['topic' => FactsTopic::Admission, 'language' => 'en'],
+            ['topic' => FactsTopic::Transit, 'language' => 'en'],
+        ], $attraction->missingFactsTopics());
+    }
+
+    public function test_complete_topics_report_nothing_missing(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['address', 'opening_hours', 'admission']]);
+
+        $this->assertSame([], $attraction->missingFactsTopics());
+        $this->assertSame([], $attraction->missingFactsTopics(['contact', 'rating', 'accessibility']));
+    }
+
+    public function test_topics_can_be_given_for_the_preview(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => null]);
+
+        $bar = $attraction->generateFactsBarHtml('de', ['contact', 'accessibility', 'opening_hours']);
+
+        $this->assertStringContainsString('am-facts-contact', $bar);
+        $this->assertStringContainsString('am-facts-accessibility', $bar);
+        $this->assertStringContainsString('am-facts-hours', $bar);
+        $this->assertNull($attraction->generateFactsBarHtml('de'));
+    }
+
+    public function test_contact_cell_with_website_and_email(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['contact', 'address', 'rating']]);
+
+        $this->assertStringContainsString(
+            '<div class="am-facts-cell am-facts-contact"><dt>Kontakt</dt>'
+            .'<dd><a class="am-link" href="https://zoo.example/de" target="_blank" rel="noopener">zoo.example ↗</a></dd>'
+            .'<dd><a class="am-link am-break" href="mailto:info@zoo.example">info@zoo.example</a></dd></div>',
+            $attraction->generateFactsBarHtml('de')
+        );
+        $this->assertStringContainsString(
+            '<div class="am-facts-cell am-facts-contact"><dt>Contact</dt>'
+            .'<dd><a class="am-link" href="https://zoo.example/en" target="_blank" rel="noopener">zoo.example ↗</a></dd>',
+            $attraction->generateFactsBarHtml('en')
+        );
+    }
+
+    public function test_contact_without_website_and_email_is_missing(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['website' => null, 'en_website' => null, 'email' => null]);
+
+        $this->assertEquals([
+            ['topic' => FactsTopic::Contact, 'language' => 'de'],
+            ['topic' => FactsTopic::Contact, 'language' => 'en'],
+        ], $attraction->missingFactsTopics(['contact', 'address', 'rating']));
+    }
+
+    public function test_rating_cell(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['rating', 'address', 'contact']]);
+        $stars = str_repeat('<span class="am-star am-star-full">★</span>', 5);
+
+        $this->assertStringContainsString(
+            '<div class="am-facts-cell am-facts-rating"><dt>Bewertung</dt>'
+            .'<dd><strong>4,6</strong> von 5 <span class="am-facts-stars" role="img" aria-label="4.6 / 5">'.$stars.'</span></dd></div>',
+            $attraction->generateFactsBarHtml('de')
+        );
+        $this->assertStringContainsString(
+            '<div class="am-facts-cell am-facts-rating"><dt>Rating</dt>'
+            .'<dd><strong>4.6</strong> of 5 <span class="am-facts-stars" role="img" aria-label="4.6 / 5">'.$stars.'</span></dd></div>',
+            $attraction->generateFactsBarHtml('en')
+        );
+    }
+
+    public function test_rating_without_votes_is_missing(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['rating_votes_count' => null]);
+
+        $this->assertCount(2, $attraction->missingFactsTopics(['rating', 'address', 'contact']));
+    }
+
+    public function test_accessibility_cell_shows_three_features_and_the_rest_as_a_count(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['accessibility', 'address', 'contact']]);
+
+        foreach ([['Rampe', 'Ramp'], ['Behindertengerechtes WC', 'Accessible toilet'], ['Parkplatz', 'Parking']] as [$de, $en]) {
+            $attraction->accessibilityAttributes()->attach(AccessibilityAttribute::factory()->create(['name_de' => $de, 'name_en' => $en]));
+        }
+
+        $attraction->load('accessibilityAttributes');
+        $de = $attraction->generateFactsBarHtml('de');
+        $en = $attraction->generateFactsBarHtml('en');
+
+        $this->assertStringContainsString('<div class="am-facts-cell am-facts-accessibility"><dt>Barrierefreiheit</dt>', $de);
+        $this->assertSame(3, substr_count($de, '<dd class="am-facts-check"><span class="am-mark" aria-hidden="true">✓</span> '));
+        $this->assertStringContainsString('<dd class="am-facts-check"><span class="am-mark" aria-hidden="true">✓</span> Aufzug</dd>', $de);
+        $this->assertStringContainsString('<dd class="am-facts-note">+ 1 weitere</dd>', $de);
+        $this->assertStringContainsString('<dt>Accessibility</dt>', $en);
+        $this->assertStringContainsString('✓</span> Lift</dd>', $en);
+        $this->assertStringContainsString('<dd class="am-facts-note">+ 1 more</dd>', $en);
+    }
+
+    public function test_accessibility_without_features_is_missing(): void
+    {
+        $attraction = $this->makeCompleteAttraction();
+        $attraction->accessibilityAttributes()->detach();
+        $attraction->load('accessibilityAttributes');
+
+        $this->assertCount(2, $attraction->missingFactsTopics(['accessibility', 'address', 'contact']));
+    }
+
+    public function test_facts_topics_are_stored_as_a_list(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['rating', 'address', 'contact']]);
+
+        $this->assertSame(['rating', 'address', 'contact'], $attraction->fresh()->facts_topics);
     }
 
     public function test_facts_widget_has_no_bar_marker(): void
     {
-        $attraction = $this->makeAttractionWithHours(
-            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
-            ['street' => 'Hardenbergplatz 8', 'transit_lines' => 'U2', 'en_transit_lines' => 'U2']
-        );
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => self::HOURS_ADDRESS_TRANSIT]);
 
         $this->assertStringStartsWith('<section class="am-widget am-facts">', $attraction->generateFactsHtml('de'));
     }
 
-    public function test_facts_bar_appearing_is_a_change(): void
+    public function test_choosing_topics_makes_the_bar_appear_as_a_change(): void
     {
         Carbon::setTestNow('2026-12-03 10:00:00');
-        $attraction = $this->makeAttractionWithHours(
-            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
-            ['street' => 'Hardenbergplatz 8']
-        );
+        $attraction = $this->makeCompleteAttraction();
         $attraction->generateWidgets();
         $attraction->save();
         $attraction = $attraction->fresh();
         $this->assertSame('', $attraction->facts_html);
 
         Carbon::setTestNow('2026-12-03 12:00:00');
-        $attraction->transit_lines = 'U2';
+        $attraction->facts_topics = self::HOURS_ADDRESS_TRANSIT;
         $attraction->generateWidgets();
 
         $this->assertStringStartsWith('<div class="am-facts-bar"><section class="am-widget am-facts">', $attraction->facts_html);
@@ -645,10 +775,7 @@ class AttractionFactsWidgetTest extends TestCase
     public function test_unchanged_facts_bar_keeps_its_change_date(): void
     {
         Carbon::setTestNow('2026-12-03 10:00:00');
-        $attraction = $this->makeAttractionWithHours(
-            [$this->season([$this->slot(['monday'], '09:00', '17:00')])],
-            ['street' => 'Hardenbergplatz 8', 'transit_lines' => 'U2', 'en_transit_lines' => 'U2']
-        );
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => self::HOURS_ADDRESS_TRANSIT]);
         $attraction->generateWidgets();
         $attraction->save();
         $firstChange = $attraction->fresh()->facts_changed_at;

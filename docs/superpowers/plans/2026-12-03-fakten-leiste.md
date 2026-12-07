@@ -976,6 +976,18 @@ Synthesized from this review's findings. Each task derives from a specific findi
 ## Unresolved decisions
 Keine.
 
+## Nachtrag 07.12.2026: Themen-Auswahl statt Regel
+
+Die automatische Regel (Adresse plus zwei von Öffnungszeiten, Eintritt, Anfahrt) entfällt. Entscheidungen:
+
+- Die Leiste hat immer drei Felder. Die Redaktion wählt sie je Attraktion im neuen Tab „Fakten“ über drei Dropdowns; die Reihenfolge der Dropdowns ist die Reihenfolge der Felder. Jedes Thema nur einmal.
+- Themen (`App\Enums\FactsTopic`): Adresse, Öffnungszeiten, Eintritt, Anfahrt (Linien, Haltestelle, Parken), Kontakt (Webseite, E-Mail), Bewertung, Barrierefreiheit (bis zu drei Merkmale, Rest als „+ N weitere“).
+- Gespeichert in `facts_topics` (JSON, gilt für DE und EN). Ohne Auswahl keine Leiste; es gibt keine Vorbelegung.
+- Unter den Dropdowns zeigen DE- und EN-Vorschau die Leiste mit den gespeicherten Daten und der aktuellen Auswahl.
+- Speichern wird verhindert, wenn ein gewähltes Thema in DE oder EN keine Daten hat, auch wenn die Daten in einem anderen Tab geleert werden. Die Meldung nennt Thema und Sprache.
+- Die Fußzeile „Mehr Info – Offizielle Webseite“ bleibt.
+- Das Plugin bleibt unverändert bis auf CSS für die neuen Zellen (`.am-facts-contact`, `.am-facts-rating`, `.am-facts-check`); die CSS-Kopie der Admin-Vorschau ist angeglichen.
+
 ## Completion summary
 - Step 0: Scope Challenge — scope accepted as-is
 - Reality rows: 7/7 applicable rows emitted (`PLAN_REALITY: phase=eng rows=7/7 missing=none unverified=0 verdict=complete`), 0 unverified premises

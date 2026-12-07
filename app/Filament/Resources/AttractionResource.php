@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\FactsTopic;
 use App\Filament\Actions\SyncAttractionsAction;
 use App\Filament\Actions\TranslatePricesAction;
 use App\Filament\Resources\AttractionResource\Pages;
 use App\Jobs\ProcessDataForSeoOrchestrator;
+use App\Models\AccessibilityAttribute;
 use App\Models\Attraction;
 use App\Models\Country;
 use App\Models\Currency;
@@ -20,9 +22,11 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 
 class AttractionResource extends Resource
 {
@@ -48,7 +52,7 @@ class AttractionResource extends Resource
                 ->columnSpanFull()
                 ->content(new HtmlString('
                     <style>
-                    .am-widget{--am-green: #186b29;--am-green-light: #edf5ee;--am-warn: #b8752a;--am-text: #2b2724;--am-text-2: #4b443c;--am-muted: #8c8479;--am-muted-2: #7d7568;--am-closed: #9a9186;--am-sand: #f4f1ec;--am-border: #ddd7ce;--am-border-sand: #e2ddd5;--am-line: #ede9e3;--am-font-heading: Lora, Georgia, serif;--am-font-mono: "IBM Plex Mono", ui-monospace, monospace;box-sizing:border-box;margin:0 0 18px;padding:20px 22px 22px;background:#fff;border:1px solid var(--am-border);border-top:3px solid var(--am-green);border-radius:3px;color:var(--am-text);line-height:1.5}.am-widget *,.am-widget *::before,.am-widget *::after{box-sizing:border-box}.am-widget .am-label{margin-bottom:6px;font-family:var(--am-font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--am-green)}.am-widget .am-title{margin:0 0 16px;font-family:var(--am-font-heading);font-size:21px;line-height:1.3;font-weight:700;color:var(--am-text);text-wrap:pretty}.am-widget .am-link{font-weight:600;color:var(--am-green)}.am-widget .am-break{word-break:break-all}.am-contact .am-rows{display:flex;flex-direction:column;margin:0}.am-contact .am-row{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:11px 0;border-top:1px solid var(--am-line)}.am-contact .am-row:last-child{border-bottom:1px solid var(--am-line)}.am-contact .am-row dt{padding-top:2px;font-size:13px;color:var(--am-muted)}.am-contact .am-row dd{margin:0;font-size:16px;line-height:1.5}.am-rating .am-score{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--am-line);border-bottom:1px solid var(--am-line)}.am-rating .am-number{font-family:var(--am-font-heading);font-size:52px;line-height:1;font-weight:700}.am-rating .am-score-details{display:flex;flex-direction:column;gap:4px}.am-rating .am-stars{font-size:20px;letter-spacing:2px}.am-rating .am-star-full{color:var(--am-warn)}.am-rating .am-star-empty{color:var(--am-border)}.am-rating .am-out-of{font-size:14px;color:var(--am-muted-2)}.am-rating .am-text{margin:12px 0 0;font-size:15px;line-height:1.6;color:var(--am-text-2);text-wrap:pretty}.am-hours,.am-prices{padding-bottom:18px}.am-hours .am-season+.am-season,.am-prices .am-season+.am-season{margin-top:8px}.am-hours .am-season-toggle,.am-prices .am-season-toggle{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;background:var(--am-sand);border:1px solid var(--am-border-sand);border-radius:3px;font-size:14.5px;font-weight:600;cursor:pointer;list-style:none}.am-hours .am-season-toggle::-webkit-details-marker,.am-prices .am-season-toggle::-webkit-details-marker{display:none}.am-hours .am-season-toggle::after,.am-prices .am-season-toggle::after{content:"▾";color:#6d655c;transition:transform .15s ease}.am-hours .am-season-toggle:hover,.am-prices .am-season-toggle:hover{background:var(--am-line)}.am-hours .am-season:not([open]) .am-season-toggle::after,.am-prices .am-season:not([open]) .am-season-toggle::after{transform:rotate(-90deg)}.am-hours .am-days{display:flex;flex-direction:column;margin-top:8px}.am-hours .am-day{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid var(--am-line);font-size:15.5px}.am-hours .am-day.am-today{background:var(--am-green-light)}.am-hours .am-day.am-today .am-day-name{font-weight:700}.am-hours .am-day-name{display:flex;align-items:center;gap:8px;font-weight:600}.am-hours .am-today-tag{font-family:var(--am-font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--am-green)}.am-hours .am-time{text-align:right;font-variant-numeric:tabular-nums}.am-hours .am-closed{color:var(--am-closed)}.am-prices .am-price-intro,.am-prices .am-price-footer{margin:12px 0 0;font-size:15px;line-height:1.6;color:var(--am-text-2);text-wrap:pretty}.am-prices .am-price-intro{margin:0 0 12px}.am-prices .am-price-rows{display:flex;flex-direction:column;margin-top:8px}.am-prices .am-price-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid var(--am-line);font-size:15.5px}.am-prices .am-price-label{font-weight:600}.am-prices .am-price-amount{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}.am-prices .am-price-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px;color:var(--am-muted-2)}.am-accessibility{padding-bottom:18px}.am-accessibility .am-checks{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}.am-accessibility .am-check{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--am-line);font-size:16px;line-height:1.5}.am-accessibility .am-check:last-child{border-bottom:1px solid var(--am-line)}.am-accessibility .am-mark{font-weight:700}.am-accessibility .am-ok .am-mark{color:var(--am-green)}.am-accessibility .am-warn .am-mark{color:var(--am-warn)}.am-facts{padding:0;background:var(--am-border-sand);border:1px solid var(--am-border-sand);overflow:hidden}.am-facts .am-facts-grid{display:flex;flex-wrap:wrap;gap:1px;margin:0}.am-facts .am-facts-cell{flex:1 1 200px;min-width:0;padding:14px 16px;background:#fff}.am-facts .am-facts-cell dt{margin:0 0 4px;font-family:var(--am-font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--am-green)}.am-facts .am-facts-cell dd{margin:0;font-size:15.5px;line-height:1.5;color:var(--am-text-2)}.am-facts .am-facts-route a,.am-facts .am-facts-more a{font-size:14px;font-weight:700;color:var(--am-green);text-decoration:none}.am-facts .am-facts-route a:hover,.am-facts .am-facts-route a:focus,.am-facts .am-facts-more a:hover,.am-facts .am-facts-more a:focus{text-decoration:underline}.am-facts .am-facts-cell .am-facts-route{margin-top:6px}.am-facts .am-facts-season:not(.am-facts-inactive)+.am-facts-season:not(.am-facts-inactive){margin-top:8px}.am-facts .am-facts-season-title{display:block;font-size:13px;color:var(--am-muted-2)}.am-facts .am-facts-schedule{display:grid;grid-template-columns:auto 1fr;gap:0 12px}.am-facts .am-facts-day{color:var(--am-muted-2)}.am-facts .am-facts-time{font-variant-numeric:tabular-nums}.am-facts .am-facts-price strong{font-weight:700;color:var(--am-text);font-variant-numeric:tabular-nums}.am-facts .am-facts-cell .am-facts-note{margin-top:4px;font-size:14px;color:var(--am-muted-2)}.am-facts .am-facts-more{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:1px;padding:10px 16px;background:#faf8f5;font-size:14px;color:var(--am-muted-2)}.am-facts .am-facts-more>span{font-family:var(--am-font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--am-green)}.am-facts .am-facts-more a{font-size:15px}.am-facts .am-facts-inactive{display:none}.am-facts-bar{margin:0 0 24px;font-size:16px;font-style:normal;font-weight:400;letter-spacing:normal;text-align:left;text-transform:none}.am-facts-bar .am-widget.am-facts{margin:0}.am-facts-bar dl,.am-facts-bar dd{margin:0;padding:0}.am-facts-bar dt{float:none;font-weight:400}/*# sourceMappingURL=widgets.css.map */
+                    ﻿.am-widget{--am-green: #186b29;--am-green-light: #edf5ee;--am-warn: #b8752a;--am-text: #2b2724;--am-text-2: #4b443c;--am-muted: #8c8479;--am-muted-2: #7d7568;--am-closed: #9a9186;--am-sand: #f4f1ec;--am-border: #ddd7ce;--am-border-sand: #e2ddd5;--am-line: #ede9e3;--am-font-heading: Lora, Georgia, serif;--am-font-mono: "IBM Plex Mono", ui-monospace, monospace;box-sizing:border-box;margin:0 0 18px;padding:20px 22px 22px;background:#fff;border:1px solid var(--am-border);border-top:3px solid var(--am-green);border-radius:3px;color:var(--am-text);line-height:1.5}.am-widget *,.am-widget *::before,.am-widget *::after{box-sizing:border-box}.am-widget .am-label{margin-bottom:6px;font-family:var(--am-font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--am-green)}.am-widget .am-title{margin:0 0 16px;font-family:var(--am-font-heading);font-size:21px;line-height:1.3;font-weight:700;color:var(--am-text);text-wrap:pretty}.am-widget .am-link{font-weight:600;color:var(--am-green)}.am-widget .am-break{word-break:break-all}.am-contact .am-rows{display:flex;flex-direction:column;margin:0}.am-contact .am-row{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:11px 0;border-top:1px solid var(--am-line)}.am-contact .am-row:last-child{border-bottom:1px solid var(--am-line)}.am-contact .am-row dt{padding-top:2px;font-size:13px;color:var(--am-muted)}.am-contact .am-row dd{margin:0;font-size:16px;line-height:1.5}.am-rating .am-score{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--am-line);border-bottom:1px solid var(--am-line)}.am-rating .am-number{font-family:var(--am-font-heading);font-size:52px;line-height:1;font-weight:700}.am-rating .am-score-details{display:flex;flex-direction:column;gap:4px}.am-rating .am-stars{font-size:20px;letter-spacing:2px}.am-rating .am-star-full{color:var(--am-warn)}.am-rating .am-star-empty{color:var(--am-border)}.am-rating .am-out-of{font-size:14px;color:var(--am-muted-2)}.am-rating .am-text{margin:12px 0 0;font-size:15px;line-height:1.6;color:var(--am-text-2);text-wrap:pretty}.am-hours,.am-prices{padding-bottom:18px}.am-hours .am-season+.am-season,.am-prices .am-season+.am-season{margin-top:8px}.am-hours .am-season-toggle,.am-prices .am-season-toggle{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;background:var(--am-sand);border:1px solid var(--am-border-sand);border-radius:3px;font-size:14.5px;font-weight:600;cursor:pointer;list-style:none}.am-hours .am-season-toggle::-webkit-details-marker,.am-prices .am-season-toggle::-webkit-details-marker{display:none}.am-hours .am-season-toggle::after,.am-prices .am-season-toggle::after{content:"▾";color:#6d655c;transition:transform .15s ease}.am-hours .am-season-toggle:hover,.am-prices .am-season-toggle:hover{background:var(--am-line)}.am-hours .am-season:not([open]) .am-season-toggle::after,.am-prices .am-season:not([open]) .am-season-toggle::after{transform:rotate(-90deg)}.am-hours .am-days{display:flex;flex-direction:column;margin-top:8px}.am-hours .am-day{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid var(--am-line);font-size:15.5px}.am-hours .am-day.am-today{background:var(--am-green-light)}.am-hours .am-day.am-today .am-day-name{font-weight:700}.am-hours .am-day-name{display:flex;align-items:center;gap:8px;font-weight:600}.am-hours .am-today-tag{font-family:var(--am-font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--am-green)}.am-hours .am-time{text-align:right;font-variant-numeric:tabular-nums}.am-hours .am-closed{color:var(--am-closed)}.am-prices .am-price-intro,.am-prices .am-price-footer{margin:12px 0 0;font-size:15px;line-height:1.6;color:var(--am-text-2);text-wrap:pretty}.am-prices .am-price-intro{margin:0 0 12px}.am-prices .am-price-rows{display:flex;flex-direction:column;margin-top:8px}.am-prices .am-price-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid var(--am-line);font-size:15.5px}.am-prices .am-price-label{font-weight:600}.am-prices .am-price-amount{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}.am-prices .am-price-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px;color:var(--am-muted-2)}.am-accessibility{padding-bottom:18px}.am-accessibility .am-checks{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}.am-accessibility .am-check{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--am-line);font-size:16px;line-height:1.5}.am-accessibility .am-check:last-child{border-bottom:1px solid var(--am-line)}.am-accessibility .am-mark{font-weight:700}.am-accessibility .am-ok .am-mark{color:var(--am-green)}.am-accessibility .am-warn .am-mark{color:var(--am-warn)}.am-facts{padding:0;background:var(--am-border-sand);border:1px solid var(--am-border-sand);overflow:hidden}.am-facts .am-facts-grid{display:flex;flex-wrap:wrap;gap:1px;margin:0}.am-facts .am-facts-cell{flex:1 1 200px;min-width:0;padding:14px 16px;background:#fff}.am-facts .am-facts-cell dt{margin:0 0 4px;font-family:var(--am-font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--am-green)}.am-facts .am-facts-cell dd{margin:0;font-size:15.5px;line-height:1.5;color:var(--am-text-2)}.am-facts .am-facts-route a,.am-facts .am-facts-more a{font-size:14px;font-weight:700;color:var(--am-green);text-decoration:none}.am-facts .am-facts-route a:hover,.am-facts .am-facts-route a:focus,.am-facts .am-facts-more a:hover,.am-facts .am-facts-more a:focus{text-decoration:underline}.am-facts .am-facts-cell .am-facts-route{margin-top:6px}.am-facts .am-facts-season:not(.am-facts-inactive)+.am-facts-season:not(.am-facts-inactive){margin-top:8px}.am-facts .am-facts-season-title{display:block;font-size:13px;color:var(--am-muted-2)}.am-facts .am-facts-schedule{display:grid;grid-template-columns:auto 1fr;gap:0 12px}.am-facts .am-facts-day{color:var(--am-muted-2)}.am-facts .am-facts-time{font-variant-numeric:tabular-nums}.am-facts .am-facts-price strong,.am-facts .am-facts-rating strong{font-weight:700;color:var(--am-text);font-variant-numeric:tabular-nums}.am-facts .am-facts-stars{margin-left:4px;letter-spacing:1px;white-space:nowrap}.am-facts .am-facts-stars .am-star-full{color:var(--am-warn)}.am-facts .am-facts-stars .am-star-empty{color:var(--am-border)}.am-facts .am-facts-contact a{overflow-wrap:anywhere}.am-facts .am-facts-check .am-mark{font-weight:700;color:var(--am-green)}.am-facts .am-facts-cell .am-facts-note{margin-top:4px;font-size:14px;color:var(--am-muted-2)}.am-facts .am-facts-more{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:1px;padding:10px 16px;background:#faf8f5;font-size:14px;color:var(--am-muted-2)}.am-facts .am-facts-more>span{font-family:var(--am-font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--am-green)}.am-facts .am-facts-more a{font-size:15px}.am-facts .am-facts-inactive{display:none}.am-facts-bar{margin:0 0 24px;font-size:16px;font-style:normal;font-weight:400;letter-spacing:normal;text-align:left;text-transform:none}.am-facts-bar .am-widget.am-facts{margin:0}.am-facts-bar dl,.am-facts-bar dd{margin:0;padding:0}.am-facts-bar dt{float:none;font-weight:400}/*# sourceMappingURL=widgets.css.map */
                     </style>
                 ')),
             Forms\Components\Tabs::make('Attraction')
@@ -350,18 +354,6 @@ class AttractionResource extends Resource
                                                 ->content(fn ($record) => $record && $record->en_contact_info_html
                                                     ? new HtmlString($record->en_contact_info_html)
                                                     : 'Widget will be generated after saving'
-                                                ),
-                                            Forms\Components\Placeholder::make('facts_preview')
-                                                ->label('Fakten-Leiste (DE)')
-                                                ->content(fn ($record) => $record && $record->facts_html
-                                                    ? new HtmlString($record->facts_html)
-                                                    : ($record ? 'Keine Fakten-Leiste: Nötig sind die Adresse und zwei von Öffnungszeiten, Eintritt und Anfahrt.' : 'Widget wird nach dem Speichern generiert')
-                                                ),
-                                            Forms\Components\Placeholder::make('en_facts_preview')
-                                                ->label('Fakten-Leiste (EN)')
-                                                ->content(fn ($record) => $record && $record->en_facts_html
-                                                    ? new HtmlString($record->en_facts_html)
-                                                    : ($record ? 'Keine Fakten-Leiste: Nötig sind die Adresse und zwei von Öffnungszeiten, Eintritt und Anfahrt.' : 'Widget will be generated after saving')
                                                 ),
                                         ]),
                                 ]),
@@ -887,8 +879,145 @@ class AttractionResource extends Resource
                                         ]),
                                 ]),
                         ]),
+                    Forms\Components\Tabs\Tab::make('Fakten')
+                        ->label('📋 Fakten')
+                        ->schema([
+                            Forms\Components\Section::make('Themen')
+                                ->description('Drei Themen für die Fakten-Leiste unter „Kurz gesagt“, in dieser Reihenfolge. Ohne Auswahl gibt es keine Leiste.')
+                                ->schema([
+                                    Forms\Components\Grid::make(3)
+                                        ->schema(array_map(
+                                            fn (int $position): Forms\Components\Select => static::factsTopicSelect($position),
+                                            [0, 1, 2]
+                                        )),
+                                ]),
+                            Forms\Components\Section::make('Vorschau')
+                                ->description('Mit den gespeicherten Daten und der aktuellen Auswahl.')
+                                ->schema([
+                                    Forms\Components\Placeholder::make('facts_bar_preview')
+                                        ->label('Fakten-Leiste (DE)')
+                                        ->content(fn (?Attraction $record, Get $get): string|HtmlString => static::factsBarPreview($record, $get('facts_topics'), 'de')),
+                                    Forms\Components\Placeholder::make('en_facts_bar_preview')
+                                        ->label('Fakten-Leiste (EN)')
+                                        ->content(fn (?Attraction $record, Get $get): string|HtmlString => static::factsBarPreview($record, $get('facts_topics'), 'en')),
+                                ]),
+                        ]),
                 ]),
         ];
+    }
+
+    protected static function factsTopicSelect(int $position): Forms\Components\Select
+    {
+        return Forms\Components\Select::make("facts_topics.{$position}")
+            ->label('Feld '.($position + 1))
+            ->options(FactsTopic::options())
+            ->disableOptionWhen(fn (string $value, Get $get): bool => in_array(
+                $value,
+                Arr::except((array) $get('facts_topics'), [$position]),
+                true
+            ))
+            ->placeholder('Thema wählen')
+            ->live();
+    }
+
+    /**
+     * Admin preview of the bar for the current topic selection, or why there is none.
+     */
+    public static function factsBarPreview(?Attraction $record, mixed $topics, string $language): string|HtmlString
+    {
+        if (! $record) {
+            return 'Vorschau nach dem ersten Speichern';
+        }
+
+        $topics = array_values((array) $topics);
+
+        if (Attraction::validFactsTopics($topics) === null) {
+            return 'Drei verschiedene Themen wählen. Ohne Auswahl gibt es keine Leiste.';
+        }
+
+        $missingTopics = collect($record->missingFactsTopics($topics))
+            ->where('language', $language)
+            ->map(fn (array $missing): string => $missing['topic']->label());
+
+        if ($missingTopics->isNotEmpty()) {
+            return 'Keine Daten für '.$missingTopics->implode(', ').' ('.strtoupper($language).')';
+        }
+
+        return new HtmlString((string) $record->generateFactsBarHtml($language, $topics));
+    }
+
+    /**
+     * Three chosen topics as a list, or null when none is chosen.
+     *
+     * @return list<string>|null
+     */
+    public static function normalizeFactsTopics(mixed $topics): ?array
+    {
+        $topics = array_values(array_filter((array) $topics, fn (mixed $topic): bool => filled($topic)));
+
+        return $topics === [] ? null : $topics;
+    }
+
+    /**
+     * Stops saving when the chosen topics are incomplete, repeated or have no data
+     * in a language, with the form state applied to a copy of the attraction.
+     *
+     * @param  array<string, mixed>  $state  Raw form state.
+     *
+     * @throws ValidationException
+     */
+    public static function validateFactsTopics(Attraction $candidate, array $state): void
+    {
+        $selected = [];
+
+        foreach ([0, 1, 2] as $position) {
+            $value = $state['facts_topics'][$position] ?? null;
+            $selected[$position] = filled($value) ? (string) $value : null;
+        }
+
+        if (array_filter($selected) === []) {
+            return;
+        }
+
+        $errors = [];
+
+        foreach ($selected as $position => $value) {
+            if ($value === null) {
+                $errors["data.facts_topics.{$position}"] = 'Alle drei Themen wählen oder alle leeren.';
+            } elseif (array_search($value, $selected, true) !== $position) {
+                $errors["data.facts_topics.{$position}"] = 'Jedes Thema nur einmal wählen.';
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $candidate->fill(Arr::only($state, $candidate->getFillable()));
+        $candidate->applyManualOpeningHours();
+
+        if (array_key_exists('accessibilityAttributes', $state)) {
+            $candidate->setRelation(
+                'accessibilityAttributes',
+                AccessibilityAttribute::query()->whereKey((array) $state['accessibilityAttributes'])->get()
+            );
+        }
+
+        $missingLanguages = [];
+
+        foreach ($candidate->missingFactsTopics(array_values($selected)) as $missing) {
+            $missingLanguages[$missing['topic']->value][] = strtoupper($missing['language']);
+        }
+
+        foreach ($missingLanguages as $topicValue => $languages) {
+            $position = array_search($topicValue, $selected, true);
+            $errors["data.facts_topics.{$position}"] = FactsTopic::from($topicValue)->label()
+                .' hat keine Daten ('.implode(', ', $languages).'). Daten ergänzen oder ein anderes Thema wählen.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**
