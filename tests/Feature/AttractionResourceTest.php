@@ -972,8 +972,9 @@ class AttractionResourceTest extends TestCase
         $attraction = Attraction::factory()->create(['email' => 'info@zoo.example']);
 
         Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
-            ->assertSee('Drei verschiedene Themen wählen')
+            ->assertSee('Zwei oder drei verschiedene Themen wählen')
             ->set('data.facts_topics.0', 'contact')
+            ->assertSee('Zwei oder drei verschiedene Themen wählen')
             ->set('data.facts_topics.1', 'address')
             ->set('data.facts_topics.2', 'rating')
             ->assertSee('Fakten-Leiste (DE)')
@@ -1068,7 +1069,7 @@ class AttractionResourceTest extends TestCase
     public static function invalidTopicSelections(): array
     {
         return [
-            'one missing' => [['address', null, 'rating'], ['facts_topics.1']],
+            'only one' => [[null, 'address', null], ['facts_topics.0', 'facts_topics.2']],
             'twice the same' => [['address', 'rating', 'address'], ['facts_topics.2']],
         ];
     }
@@ -1089,6 +1090,23 @@ class AttractionResourceTest extends TestCase
             ->assertHasFormErrors($errorFields);
 
         $this->assertNull($attraction->fresh()->facts_topics);
+    }
+
+    public function test_two_topics_can_be_saved_with_any_dropdown_left_empty(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->set('data.facts_topics.0', 'rating')
+            ->set('data.facts_topics.2', 'address')
+            ->assertSee('<dt>Bewertung</dt>', false)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $attraction = $attraction->fresh();
+        $this->assertSame(['rating', 'address'], $attraction->facts_topics);
+        $this->assertSame(2, substr_count($attraction->facts_html, 'class="am-facts-cell '));
     }
 
     public function test_clearing_all_topics_removes_the_bar(): void

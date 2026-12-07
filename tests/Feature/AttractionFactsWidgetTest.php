@@ -606,7 +606,7 @@ class AttractionFactsWidgetTest extends TestCase
         return [
             'none' => [null],
             'empty' => [[]],
-            'two' => [['address', 'rating']],
+            'one' => [['address']],
             'four' => [['address', 'rating', 'contact', 'transit']],
             'duplicate' => [['address', 'address', 'rating']],
             'unknown' => [['address', 'rating', 'weather']],
@@ -615,12 +615,24 @@ class AttractionFactsWidgetTest extends TestCase
     }
 
     #[DataProvider('incompleteTopicCases')]
-    public function test_without_three_different_topics_there_is_no_bar(mixed $topics): void
+    public function test_without_two_or_three_different_topics_there_is_no_bar(mixed $topics): void
     {
         $attraction = $this->makeCompleteAttraction(['facts_topics' => $topics]);
 
         $this->assertNull($attraction->generateFactsBarHtml('de'));
         $this->assertNull($attraction->generateFactsBarHtml('en'));
+    }
+
+    public function test_two_topics_are_enough_for_a_bar(): void
+    {
+        $attraction = $this->makeCompleteAttraction(['facts_topics' => ['rating', 'address']]);
+
+        foreach (['de', 'en'] as $language) {
+            $bar = $attraction->generateFactsBarHtml($language);
+
+            $this->assertSame(2, substr_count($bar, 'class="am-facts-cell '), $language);
+            $this->assertLessThan(strpos($bar, 'am-facts-address'), strpos($bar, 'am-facts-rating'), $language);
+        }
     }
 
     public function test_topic_without_data_gives_no_bar_and_is_reported_per_language(): void

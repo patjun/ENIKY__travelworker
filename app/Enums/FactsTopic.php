@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Topic of one cell in the facts bar; each attraction picks three in the „Fakten“ tab.
+ * Topic of one cell in the facts bar; each attraction picks two or three in the „Fakten“ tab.
  */
 enum FactsTopic: string
 {

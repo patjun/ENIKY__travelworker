@@ -169,7 +169,7 @@ Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Ro
 
 Zellen: Adresse, Öffnungszeiten (zweispaltig, Tage und Zeiten), Eintritt (erste nutzbare Zeile je Preisabschnitt, Betrag fett) und Anfahrt (Linien, „Haltestelle …“, „Parken: …“ aus `transit_lines`, `transit_stop`, `parking` bzw. `en_*`). Zellen ohne Daten entfallen. Anfahrt und Parken haben keinen Rückfall zwischen den Sprachen; das Formular verlangt das Gegenstück, sobald eine Sprache gefüllt ist.
 
-Gesendet wird als `widget_facts` die komplette Leiste (`generateFactsBarHtml()`): `<div class="am-facts-bar">` um das Widget mit den drei Themen, die im Tab „Fakten“ gewählt sind (Spalte `facts_topics`, gilt für DE und EN), sonst leer. Erscheint oder verschwindet die Leiste, ändert sich die HTML und setzt damit `facts_changed_at`. Die Vorschau im Tab „Fakten“ folgt der Auswahl sofort.
+Gesendet wird als `widget_facts` die komplette Leiste (`generateFactsBarHtml()`): `<div class="am-facts-bar">` um das Widget mit den zwei oder drei Themen, die im Tab „Fakten“ gewählt sind (Spalte `facts_topics`, gilt für DE und EN), sonst leer. Erscheint oder verschwindet die Leiste, ändert sich die HTML und setzt damit `facts_changed_at`. Die Vorschau im Tab „Fakten“ folgt der Auswahl sofort.
 
 Die Vorschau im Admin steht im Tab „Location“ neben der Kontakt-Vorschau (`facts_preview` / `en_facts_preview`). Die dort eingebettete CSS-Kopie muss zur kompilierten `widgets.css` des Plugins passen.
 

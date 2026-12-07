@@ -883,7 +883,7 @@ class AttractionResource extends Resource
                         ->label('📋 Fakten')
                         ->schema([
                             Forms\Components\Section::make('Themen')
-                                ->description('Drei Themen für die Fakten-Leiste unter „Kurz gesagt“, in dieser Reihenfolge. Ohne Auswahl gibt es keine Leiste.')
+                                ->description('Zwei oder drei Themen für die Fakten-Leiste unter „Kurz gesagt“, in dieser Reihenfolge. Ohne Auswahl gibt es keine Leiste.')
                                 ->schema([
                                     Forms\Components\Grid::make(3)
                                         ->schema(array_map(
@@ -929,10 +929,10 @@ class AttractionResource extends Resource
             return 'Vorschau nach dem ersten Speichern';
         }
 
-        $topics = array_values((array) $topics);
+        $topics = static::normalizeFactsTopics($topics) ?? [];
 
         if (Attraction::validFactsTopics($topics) === null) {
-            return 'Drei verschiedene Themen wählen. Ohne Auswahl gibt es keine Leiste.';
+            return 'Zwei oder drei verschiedene Themen wählen. Ohne Auswahl gibt es keine Leiste.';
         }
 
         $missingTopics = collect($record->missingFactsTopics($topics))
@@ -947,7 +947,7 @@ class AttractionResource extends Resource
     }
 
     /**
-     * Three chosen topics as a list, or null when none is chosen.
+     * Chosen topics as a list without empty dropdowns, or null when none is chosen.
      *
      * @return list<string>|null
      */
@@ -959,7 +959,7 @@ class AttractionResource extends Resource
     }
 
     /**
-     * Stops saving when the chosen topics are incomplete, repeated or have no data
+     * Stops saving when fewer than two topics are chosen, one is repeated or has no data
      * in a language, with the form state applied to a copy of the attraction.
      *
      * @param  array<string, mixed>  $state  Raw form state.
@@ -981,10 +981,12 @@ class AttractionResource extends Resource
 
         $errors = [];
 
+        $chosenCount = count(array_filter($selected));
+
         foreach ($selected as $position => $value) {
-            if ($value === null) {
-                $errors["data.facts_topics.{$position}"] = 'Alle drei Themen wählen oder alle leeren.';
-            } elseif (array_search($value, $selected, true) !== $position) {
+            if ($value === null && $chosenCount < 2) {
+                $errors["data.facts_topics.{$position}"] = 'Mindestens zwei Themen wählen oder alle leeren.';
+            } elseif ($value !== null && array_search($value, $selected, true) !== $position) {
                 $errors["data.facts_topics.{$position}"] = 'Jedes Thema nur einmal wählen.';
             }
         }
@@ -1005,7 +1007,7 @@ class AttractionResource extends Resource
 
         $missingLanguages = [];
 
-        foreach ($candidate->missingFactsTopics(array_values($selected)) as $missing) {
+        foreach ($candidate->missingFactsTopics(array_values(array_filter($selected))) as $missing) {
             $missingLanguages[$missing['topic']->value][] = strtoupper($missing['language']);
         }
 

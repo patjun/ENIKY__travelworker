@@ -557,9 +557,9 @@ class Attraction extends Model
      * Complete facts bar (`widget_facts`), output by WordPress as it is: below
      * „Kurz gesagt“ in posts and later in the listicle elements.
      *
-     * Shows the three topics chosen in the „Fakten“ tab in their order. Without
-     * three different topics, or when one of them has no data in the language,
-     * there is no bar.
+     * Shows the two or three topics chosen in the „Fakten“ tab in their order.
+     * Without at least two different topics, or when one of them has no data in
+     * the language, there is no bar.
      *
      * @param  array<int, mixed>|null  $topics  Topics to use instead of the stored ones, e.g. for the admin preview.
      */
@@ -582,7 +582,7 @@ class Attraction extends Model
 
     /**
      * Chosen topics without data, per language; empty when nothing is missing
-     * or fewer than three different topics are chosen.
+     * or fewer than two different topics are chosen.
      *
      * @param  array<int, mixed>|null  $topics
      * @return list<array{topic: FactsTopic, language: string}>
@@ -603,13 +603,13 @@ class Attraction extends Model
     }
 
     /**
-     * Exactly three different known topics, or null.
+     * Two or three different known topics, or null.
      *
      * @return list<FactsTopic>|null
      */
     public static function validFactsTopics(mixed $topics): ?array
     {
-        if (! is_array($topics) || count($topics) !== 3) {
+        if (! is_array($topics) || count($topics) < 2 || count($topics) > 3) {
             return null;
         }
 

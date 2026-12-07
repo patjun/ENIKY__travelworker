@@ -980,7 +980,7 @@ Keine.
 
 Die automatische Regel (Adresse plus zwei von Öffnungszeiten, Eintritt, Anfahrt) entfällt. Entscheidungen:
 
-- Die Leiste hat immer drei Felder. Die Redaktion wählt sie je Attraktion im neuen Tab „Fakten“ über drei Dropdowns; die Reihenfolge der Dropdowns ist die Reihenfolge der Felder. Jedes Thema nur einmal.
+- Die Leiste hat zwei oder drei Felder. Die Redaktion wählt sie je Attraktion im neuen Tab „Fakten“ über drei Dropdowns, von denen mindestens zwei gewählt sein müssen; die Reihenfolge der Dropdowns ist die Reihenfolge der Felder, leere Dropdowns werden übersprungen. Jedes Thema nur einmal.
 - Themen (`App\Enums\FactsTopic`): Adresse, Öffnungszeiten, Eintritt, Anfahrt (Linien, Haltestelle, Parken), Kontakt (Webseite, E-Mail), Bewertung, Barrierefreiheit (bis zu drei Merkmale, Rest als „+ N weitere“).
 - Gespeichert in `facts_topics` (JSON, gilt für DE und EN). Ohne Auswahl keine Leiste; es gibt keine Vorbelegung.
 - Unter den Dropdowns zeigen DE- und EN-Vorschau die Leiste mit den gespeicherten Daten und der aktuellen Auswahl.
