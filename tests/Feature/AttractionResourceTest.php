@@ -941,6 +941,369 @@ class AttractionResourceTest extends TestCase
         $this->assertNotEmpty(collect($attraction->prices)->first()['rows'][0]['id']);
     }
 
+    public function test_facts_tab_has_three_topic_selects_above_the_de_and_en_previews(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        $form = Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->instance()
+            ->form;
+        $factsTab = collect($form->getFlatComponents())
+            ->whereInstanceOf(Tab::class)
+            ->first(fn (Tab $tab): bool => $tab->getLabel() === '📋 Fakten');
+
+        $this->assertNotNull($factsTab);
+        $components = collect($factsTab->getChildComponentContainer()->getFlatComponents())
+            ->map(fn ($component): ?string => $component instanceof Placeholder ? $component->getName() : null)
+            ->filter()
+            ->values()
+            ->all();
+        $this->assertSame(['facts_bar_preview', 'en_facts_bar_preview'], $components);
+        $this->assertSame(
+            ['facts_topics.0', 'facts_topics.1', 'facts_topics.2'],
+            array_keys($factsTab->getChildComponentContainer()->getFlatFields())
+        );
+    }
+
+    public function test_facts_previews_follow_the_selection_before_saving(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create(['email' => 'info@zoo.example']);
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Zwei oder drei verschiedene Themen wählen')
+            ->set('data.facts_topics.0', 'contact')
+            ->assertSee('Zwei oder drei verschiedene Themen wählen')
+            ->set('data.facts_topics.1', 'address')
+            ->set('data.facts_topics.2', 'rating')
+            ->assertSee('Fakten-Leiste (DE)')
+            ->assertSee('Fakten-Leiste (EN)')
+            ->assertSee('<dt>Kontakt</dt>', false)
+            ->assertSee('<dt>Contact</dt>', false)
+            ->assertSee('Route planen →', false)
+            ->assertSee('Plan route →', false);
+
+        $this->assertNull($attraction->fresh()->facts_topics);
+    }
+
+    public function test_facts_preview_names_the_topic_without_data(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->set('data.facts_topics.0', 'address')
+            ->set('data.facts_topics.1', 'admission')
+            ->set('data.facts_topics.2', 'rating')
+            ->assertSee('Keine Daten für Eintritt (DE)')
+            ->assertSee('Keine Daten für Eintritt (EN)');
+    }
+
+    public function test_saving_chosen_topics_generates_the_bar(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm(['facts_topics' => ['rating', 'address', 'contact']])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $attraction = $attraction->fresh();
+        $this->assertSame(['rating', 'address', 'contact'], $attraction->facts_topics);
+        $this->assertStringStartsWith('<div class="am-facts-bar">', $attraction->facts_html);
+        $this->assertStringStartsWith('<div class="am-facts-bar">', $attraction->en_facts_html);
+        $this->assertLessThan(strpos($attraction->facts_html, 'am-facts-address'), strpos($attraction->facts_html, 'am-facts-rating'));
+    }
+
+    public function test_saving_a_topic_without_data_is_blocked(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm(['facts_topics' => ['address', 'admission', 'rating']])
+            ->call('save')
+            ->assertHasFormErrors(['facts_topics.1'])
+            ->assertSee('Eintritt hat keine Daten (DE, EN)');
+
+        $this->assertNull($attraction->fresh()->facts_topics);
+    }
+
+    public function test_clearing_data_of_a_chosen_topic_in_another_tab_is_blocked(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create([
+            'transit_lines' => 'U2',
+            'en_transit_lines' => 'U2',
+            'facts_topics' => ['address', 'transit', 'rating'],
+        ]);
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm(['transit_lines' => null, 'en_transit_lines' => null])
+            ->call('save')
+            ->assertHasFormErrors(['facts_topics.1'])
+            ->assertSee('Anfahrt hat keine Daten (DE, EN)');
+
+        $this->assertSame('U2', $attraction->fresh()->en_transit_lines);
+    }
+
+    public function test_removing_all_accessibility_features_of_a_chosen_topic_is_blocked(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create(['facts_topics' => ['address', 'rating', 'accessibility']]);
+        $attraction->accessibilityAttributes()->attach(AccessibilityAttribute::factory()->create());
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm(['accessibilityAttributes' => []])
+            ->call('save')
+            ->assertHasFormErrors(['facts_topics.2']);
+
+        $this->assertCount(1, $attraction->fresh()->accessibilityAttributes);
+    }
+
+    /**
+     * @return array<string, array{0: array<int, string|null>, 1: list<string>}>
+     */
+    public static function invalidTopicSelections(): array
+    {
+        return [
+            'only one' => [[null, 'address', null], ['facts_topics.0', 'facts_topics.2']],
+            'twice the same' => [['address', 'rating', 'address'], ['facts_topics.2']],
+        ];
+    }
+
+    /**
+     * @param  array<int, string|null>  $topics
+     * @param  list<string>  $errorFields
+     */
+    #[DataProvider('invalidTopicSelections')]
+    public function test_incomplete_or_repeated_topics_cannot_be_saved(array $topics, array $errorFields): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm(['facts_topics' => $topics])
+            ->call('save')
+            ->assertHasFormErrors($errorFields);
+
+        $this->assertNull($attraction->fresh()->facts_topics);
+    }
+
+    public function test_two_topics_can_be_saved_with_any_dropdown_left_empty(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->set('data.facts_topics.0', 'rating')
+            ->set('data.facts_topics.2', 'address')
+            ->assertSee('<dt>Bewertung</dt>', false)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $attraction = $attraction->fresh();
+        $this->assertSame(['rating', 'address'], $attraction->facts_topics);
+        $this->assertSame(2, substr_count($attraction->facts_html, 'class="am-facts-cell '));
+    }
+
+    public function test_clearing_all_topics_removes_the_bar(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create(['facts_topics' => ['address', 'rating', 'contact']]);
+        $attraction->generateWidgets();
+        $attraction->save();
+        $this->assertNotSame('', $attraction->fresh()->facts_html);
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm(['facts_topics' => [null, null, null]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $attraction = $attraction->fresh();
+        $this->assertNull($attraction->facts_topics);
+        $this->assertSame('', $attraction->facts_html);
+    }
+
+    public function test_create_page_saves_two_topics_without_the_empty_dropdown(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $city = City::factory()->create();
+
+        Livewire::test(CreateAttraction::class)
+            ->assertSee('Vorschau nach dem ersten Speichern')
+            ->fillForm([
+                'name' => 'Zoo',
+                'en_name' => 'Zoo',
+                'city_id' => $city->id,
+                'street' => 'Hardenbergplatz 8',
+                'zip' => '10787',
+                'website' => 'https://zoo.example',
+                'en_website' => 'https://zoo.example',
+                'latitude' => 52.5079,
+                'longitude' => 13.3378,
+                'place_id' => 'zoo_place_id',
+                'facts_topics' => ['contact', null, 'address'],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $attraction = Attraction::query()->where('name', 'Zoo')->sole();
+        $this->assertSame(['contact', 'address'], $attraction->facts_topics);
+        $this->assertStringStartsWith('<div class="am-facts-bar">', $attraction->facts_html);
+    }
+
+    public function test_create_page_stores_no_topics_when_all_dropdowns_are_empty(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $city = City::factory()->create();
+
+        Livewire::test(CreateAttraction::class)
+            ->fillForm([
+                'name' => 'Zoo',
+                'en_name' => 'Zoo',
+                'city_id' => $city->id,
+                'street' => 'Hardenbergplatz 8',
+                'zip' => '10787',
+                'website' => 'https://zoo.example',
+                'en_website' => 'https://zoo.example',
+                'latitude' => 52.5079,
+                'longitude' => 13.3378,
+                'place_id' => 'zoo_place_id',
+                'facts_topics' => [null, null, null],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(Attraction::query()->where('name', 'Zoo')->sole()->facts_topics);
+    }
+
+    public function test_create_page_blocks_a_topic_without_data(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $city = City::factory()->create();
+
+        Livewire::test(CreateAttraction::class)
+            ->fillForm([
+                'name' => 'Zoo',
+                'en_name' => 'Zoo',
+                'city_id' => $city->id,
+                'street' => 'Hardenbergplatz 8',
+                'zip' => '10787',
+                'website' => 'https://zoo.example',
+                'en_website' => 'https://zoo.example',
+                'latitude' => 52.5079,
+                'longitude' => 13.3378,
+                'place_id' => 'zoo_place_id',
+                'facts_topics' => ['address', 'admission', 'transit'],
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['facts_topics.1', 'facts_topics.2']);
+
+        $this->assertSame(0, Attraction::query()->where('name', 'Zoo')->count());
+    }
+
+    public function test_transit_and_parking_can_be_saved_and_appear_in_the_facts_widget(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+        $transit = [
+            'transit_lines' => 'U2, Bus 100',
+            'en_transit_lines' => 'U2, bus 100',
+            'transit_stop' => 'Zoologischer Garten',
+            'en_transit_stop' => 'Zoologischer Garten',
+            'parking' => 'Parkhaus am Zoo',
+            'en_parking' => 'Car park at the zoo',
+        ];
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm([...$transit, 'facts_topics' => ['address', 'transit', 'contact']])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $attraction = $attraction->fresh();
+
+        foreach ($transit as $column => $value) {
+            $this->assertSame($value, $attraction->{$column});
+        }
+
+        $this->assertStringContainsString('<div class="am-facts-bar">', $attraction->facts_html);
+        $this->assertStringContainsString('<dt>Anfahrt</dt>', $attraction->facts_html);
+        $this->assertStringContainsString('Parking: Car park at the zoo', $attraction->en_facts_html);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function transitCounterpartCases(): array
+    {
+        return [
+            'lines DE without EN' => ['transit_lines', 'en_transit_lines'],
+            'lines EN without DE' => ['en_transit_lines', 'transit_lines'],
+            'stop DE without EN' => ['transit_stop', 'en_transit_stop'],
+            'stop EN without DE' => ['en_transit_stop', 'transit_stop'],
+            'parking DE without EN' => ['parking', 'en_parking'],
+            'parking EN without DE' => ['en_parking', 'parking'],
+        ];
+    }
+
+    #[DataProvider('transitCounterpartCases')]
+    public function test_transit_field_requires_its_counterpart_language(string $filledField, string $missingField): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->fillForm([$filledField => 'Wert', $missingField => null])
+            ->call('save')
+            ->assertHasFormErrors([$missingField => 'required_with']);
+    }
+
+    public function test_transit_section_sits_in_the_location_tab(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        $form = Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Anreise')
+            ->instance()
+            ->form;
+        $locationTab = collect($form->getFlatComponents())->whereInstanceOf(Tab::class)->values()[0];
+        $fields = $locationTab->getChildComponentContainer()->getFlatFields();
+
+        foreach (['transit_lines', 'en_transit_lines', 'transit_stop', 'en_transit_stop', 'parking', 'en_parking'] as $field) {
+            $this->assertArrayHasKey($field, $fields);
+        }
+    }
+
+    public function test_price_sections_explain_which_row_reaches_the_facts_bar(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('Die erste Zeile erscheint in der Fakten-Leiste, Einzelpreis zuerst.');
+    }
+
+    public function test_preview_styles_cover_the_new_facts_markup(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $attraction = Attraction::factory()->create();
+
+        Livewire::test(EditAttraction::class, ['record' => $attraction->getRouteKey()])
+            ->assertSee('.am-facts .am-facts-schedule{', false)
+            ->assertSee('.am-facts .am-facts-price strong,', false)
+            ->assertSee('.am-facts .am-facts-grid{display:flex;flex-wrap:wrap;', false)
+            ->assertSee('.am-facts .am-facts-cell{flex:1 1 200px;', false)
+            ->assertSee('.am-facts .am-facts-rating strong{', false)
+            ->assertSee('.am-facts .am-facts-stars .am-star-full{', false)
+            ->assertSee('.am-facts .am-facts-contact a{overflow-wrap:anywhere}', false)
+            ->assertSee('.am-facts .am-facts-check .am-mark{', false)
+            ->assertDontSee("\u{FEFF}", false);
+    }
+
     public function test_row_needs_amount_unless_it_is_free(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
@@ -1142,7 +1505,7 @@ class AttractionResourceTest extends TestCase
         $tabs = collect($form->getFlatComponents())->whereInstanceOf(Tab::class)->values();
 
         $this->assertSame(
-            ['📍 Location & Address', '🕒 Opening Hours', '💶 Prices', '♿ Accessibility', '⭐ Rating'],
+            ['📍 Location & Address', '🕒 Opening Hours', '💶 Prices', '♿ Accessibility', '⭐ Rating', '📋 Fakten'],
             $tabs->map(fn (Tab $tab): string => $tab->getLabel())->all()
         );
 
@@ -1150,7 +1513,7 @@ class AttractionResourceTest extends TestCase
         $this->assertArrayHasKey('map', $tabs[0]->getChildComponentContainer()->getFlatFields());
     }
 
-    public function test_location_tab_holds_basic_data_and_ends_with_both_contact_widgets(): void
+    public function test_location_tab_holds_basic_data_and_ends_with_the_contact_widget(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
         $attraction = Attraction::factory()->create();
@@ -1174,7 +1537,10 @@ class AttractionResourceTest extends TestCase
             $this->assertArrayHasKey($field, $locationTab->getChildComponentContainer()->getFlatFields());
         }
 
-        $this->assertSame(['contact_info_preview', 'en_contact_info_preview'], $previewNames($locationTab));
+        $this->assertSame(
+            ['contact_info_preview', 'en_contact_info_preview'],
+            $previewNames($locationTab)
+        );
 
         $flatComponents = $locationTab->getChildComponentContainer()->getFlatComponents();
         $this->assertSame('en_contact_info_preview', end($flatComponents)->getName());

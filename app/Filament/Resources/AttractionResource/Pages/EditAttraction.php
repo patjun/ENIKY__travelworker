@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\AttractionResource\Pages;
 
+use App\Filament\Actions\CopyAttractionAction;
 use App\Filament\Actions\SyncAttractionsAction;
 use App\Filament\Resources\AttractionResource;
 use Filament\Actions;
@@ -15,8 +16,25 @@ class EditAttraction extends EditRecord
     {
         return [
             SyncAttractionsAction::page(),
+            CopyAttractionAction::page(),
             Actions\DeleteAction::make(),
         ];
+    }
+
+    protected function afterValidate(): void
+    {
+        AttractionResource::validateFactsTopics(clone $this->getRecord(), $this->form->getRawState());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['facts_topics'] = AttractionResource::normalizeFactsTopics($data['facts_topics'] ?? null);
+
+        return $data;
     }
 
     protected function afterSave(): void

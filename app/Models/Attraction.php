@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\FactsTopic;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Attraction extends Model
@@ -35,6 +37,9 @@ class Attraction extends Model
         'prices', 'price_currency', 'price_intro', 'en_price_intro', 'price_footer', 'en_price_footer',
         'price_valid_from', 'price_ticket_url', 'prices_html', 'en_prices_html',
         'prices_changed_at', 'en_prices_changed_at',
+        'facts_html', 'en_facts_html', 'facts_changed_at', 'en_facts_changed_at',
+        'transit_lines', 'en_transit_lines', 'transit_stop', 'en_transit_stop', 'parking', 'en_parking',
+        'facts_topics',
     ];
 
     /**
@@ -79,6 +84,9 @@ class Attraction extends Model
         'price_valid_from' => 'date',
         'prices_changed_at' => 'datetime',
         'en_prices_changed_at' => 'datetime',
+        'facts_changed_at' => 'datetime',
+        'en_facts_changed_at' => 'datetime',
+        'facts_topics' => 'array',
     ];
 
     protected static function booted(): void
@@ -119,8 +127,54 @@ class Attraction extends Model
             'widget_opening_hours' => ['html' => "{$prefix}opening_hours_html", 'changed_at' => "{$prefix}opening_hours_changed_at", 'generator' => 'generateOpeningHoursHtml'],
             'widget_prices' => ['html' => "{$prefix}prices_html", 'changed_at' => "{$prefix}prices_changed_at", 'generator' => 'generatePricesHtml'],
             'widget_accessibility' => ['html' => "{$prefix}accessibility_html", 'changed_at' => "{$prefix}accessibility_changed_at", 'generator' => 'generateAccessibilityHtml'],
+            'widget_facts' => ['html' => "{$prefix}facts_html", 'changed_at' => "{$prefix}facts_changed_at", 'generator' => 'generateFactsBarHtml'],
             'json_ld' => ['html' => "{$prefix}structured_data", 'changed_at' => "{$prefix}structured_data_changed_at", 'generator' => 'generateStructuredData'],
         ];
+    }
+
+    /**
+     * Copies the attraction with „Kopie “ before the German and „Copy “ before the
+     * English name, including its accessibility features. The copy gets its own
+     * WordPress rows, widgets and DataForSEO jobs; Google IDs (`cid`, `place_id`)
+     * and fetched Google data are copied and belong to the original place until
+     * they are replaced.
+     */
+    public function duplicate(): self
+    {
+        $widgetColumns = collect(['de', 'en'])
+            ->flatMap(fn (string $language): array => array_values(self::widgetMap($language)))
+            ->flatMap(fn (array $definition): array => [$definition['html'], $definition['changed_at']])
+            ->all();
+
+        return DB::transaction(function () use ($widgetColumns): self {
+            $copy = $this->replicate([
+                'wp_de_id', 'wp_en_id', 'wp_de_last_sync', 'wp_en_last_sync',
+                'task_id', 'en_task_id', 'job_status', 'en_job_status',
+                'post_attempts', 'get_attempts', 'en_post_attempts', 'en_get_attempts',
+                ...$widgetColumns,
+            ]);
+            $copy->name = 'Kopie '.$this->name;
+            $copy->en_name = filled($this->en_name) ? 'Copy '.$this->en_name : $this->en_name;
+            $copy->save();
+            $copy->accessibilityAttributes()->sync($this->accessibilityAttributes()->pluck('accessibility_attributes.id'));
+
+            $copy->setRelations([]);
+            $copy->generateWidgets();
+            $copy->save();
+
+            return $copy;
+        });
+    }
+
+    /**
+     * Uses the manually entered seasons as opening hours in both languages.
+     */
+    public function applyManualOpeningHours(): void
+    {
+        if (! empty($this->manual_opening_hours)) {
+            $this->opening_hours = ['seasons' => $this->manual_opening_hours];
+            $this->en_opening_hours = ['seasons' => $this->manual_opening_hours];
+        }
     }
 
     public function generateWidgets(): void
@@ -128,12 +182,7 @@ class Attraction extends Model
         // Ensure relationships are loaded
         $this->loadMissing(['city.country', 'accessibilityAttributes']);
 
-        // Transform manual opening hours to timetable format if available
-        if (! empty($this->manual_opening_hours)) {
-            // Store seasons structure for later use in HTML generation
-            $this->opening_hours = ['seasons' => $this->manual_opening_hours];
-            $this->en_opening_hours = ['seasons' => $this->manual_opening_hours];
-        }
+        $this->applyManualOpeningHours();
 
         // Extract accessibility data from business_data if accessibility columns are empty
         if (empty($this->accessibility) && ! empty($this->business_data)) {
@@ -491,6 +540,452 @@ class Attraction extends Model
         }
 
         return $html.'</section>';
+    }
+
+    /**
+     * Compact facts widget: the given topic cells (by default address, opening
+     * hours, admission and transit) and a link to the website.
+     *
+     * Every season is rendered; the plugin script shows the one valid today, the
+     * block rendered without `am-facts-inactive` is only a date-independent default.
+     *
+     * @param  list<FactsTopic>|null  $topics
+     */
+    public function generateFactsHtml(string $language = 'de', ?array $topics = null): ?string
+    {
+        $isEnglish = $language === 'en';
+        $topics ??= [FactsTopic::Address, FactsTopic::OpeningHours, FactsTopic::Admission, FactsTopic::Transit];
+
+        $cells = implode('', array_map(
+            fn (FactsTopic $topic): string => $this->renderFactsCell($topic, $language),
+            $topics
+        ));
+
+        $website = $isEnglish ? ($this->en_website ?: $this->website) : $this->website;
+
+        if ($cells === '' && ! $website) {
+            return null;
+        }
+
+        $html = "<section class=\"am-widget am-facts\">\n";
+
+        if ($cells !== '') {
+            $html .= "  <dl class=\"am-facts-grid\">\n{$cells}  </dl>\n";
+        }
+
+        if ($website) {
+            $name = $isEnglish ? ($this->en_name ?: $this->name) : $this->name;
+            $linkLabel = $isEnglish ? 'Official website →' : 'Offizielle Webseite →';
+            $ariaLabel = $isEnglish
+                ? "Official website of {$name} (opens in a new tab)"
+                : "Offizielle Webseite von {$name} (öffnet in neuem Tab)";
+
+            $html .= '  <div class="am-facts-more"><span>'.($isEnglish ? 'More info' : 'Mehr Infos').'</span>'
+                .'<a class="am-link" href="'.e($website).'" target="_blank" rel="noopener" aria-label="'.e($ariaLabel).'">'
+                .e($linkLabel)."</a></div>\n";
+        }
+
+        return $html.'</section>';
+    }
+
+    /**
+     * Complete facts bar (`widget_facts`), output by WordPress as it is: below
+     * „Kurz gesagt“ in posts and later in the listicle elements.
+     *
+     * Shows the two or three topics chosen in the „Fakten“ tab in their order.
+     * Without at least two different topics, or when one of them has no data in
+     * the language, there is no bar.
+     *
+     * @param  array<int, mixed>|null  $topics  Topics to use instead of the stored ones, e.g. for the admin preview.
+     */
+    public function generateFactsBarHtml(string $language = 'de', ?array $topics = null): ?string
+    {
+        $chosenTopics = self::validFactsTopics($topics ?? $this->facts_topics);
+
+        if ($chosenTopics === null) {
+            return null;
+        }
+
+        foreach ($chosenTopics as $topic) {
+            if ($this->renderFactsCell($topic, $language) === '') {
+                return null;
+            }
+        }
+
+        return '<div class="am-facts-bar">'.$this->generateFactsHtml($language, $chosenTopics).'</div>';
+    }
+
+    /**
+     * Chosen topics without data, per language; empty when nothing is missing
+     * or fewer than two different topics are chosen.
+     *
+     * @param  array<int, mixed>|null  $topics
+     * @return list<array{topic: FactsTopic, language: string}>
+     */
+    public function missingFactsTopics(?array $topics = null): array
+    {
+        $missing = [];
+
+        foreach (self::validFactsTopics($topics ?? $this->facts_topics) ?? [] as $topic) {
+            foreach (['de', 'en'] as $language) {
+                if ($this->renderFactsCell($topic, $language) === '') {
+                    $missing[] = ['topic' => $topic, 'language' => $language];
+                }
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Two or three different known topics, or null.
+     *
+     * @return list<FactsTopic>|null
+     */
+    public static function validFactsTopics(mixed $topics): ?array
+    {
+        if (! is_array($topics) || count($topics) < 2 || count($topics) > 3) {
+            return null;
+        }
+
+        $chosenTopics = [];
+
+        foreach (array_values($topics) as $value) {
+            $topic = is_string($value) ? FactsTopic::tryFrom($value) : ($value instanceof FactsTopic ? $value : null);
+
+            if ($topic === null || in_array($topic, $chosenTopics, true)) {
+                return null;
+            }
+
+            $chosenTopics[] = $topic;
+        }
+
+        return $chosenTopics;
+    }
+
+    private function renderFactsCell(FactsTopic $topic, string $language): string
+    {
+        return match ($topic) {
+            FactsTopic::Address => $this->renderFactsAddressCell($language),
+            FactsTopic::OpeningHours => $this->renderFactsHoursCell($language),
+            FactsTopic::Admission => $this->renderFactsPriceCell($language),
+            FactsTopic::Transit => $this->renderFactsTransitCell($language),
+            FactsTopic::Contact => $this->renderFactsContactCell($language),
+            FactsTopic::Rating => $this->renderFactsRatingCell($language),
+            FactsTopic::Accessibility => $this->renderFactsAccessibilityCell($language),
+        };
+    }
+
+    private function renderFactsAddressCell(string $language): string
+    {
+        $isEnglish = $language === 'en';
+
+        $cityModel = $this->city()->first();
+        $city = $cityModel ? ($isEnglish ? $cityModel->name_en : $cityModel->name_de) : null;
+        $zipAndCity = trim(($this->zip ?? '').' '.($city ?? ''));
+        $address = implode(', ', array_filter([$this->street, $zipAndCity]));
+
+        if (! $this->street && ! $this->zip) {
+            return '';
+        }
+
+        $destination = $this->latitude !== null && $this->longitude !== null
+            ? "{$this->latitude},{$this->longitude}"
+            : $address;
+
+        $query = ['api' => 1, 'destination' => $destination];
+
+        if ($this->place_id) {
+            $query['destination_place_id'] = $this->place_id;
+        }
+
+        $routeUrl = 'https://www.google.com/maps/dir/?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+
+        return '    <div class="am-facts-cell am-facts-address"><dt>'.($isEnglish ? 'Address' : 'Adresse').'</dt>'
+            .'<dd>'.e($address).'</dd>'
+            .'<dd class="am-facts-route"><a class="am-link" href="'.e($routeUrl).'" target="_blank" rel="noopener">'
+            .($isEnglish ? 'Plan route →' : 'Route planen →')."</a></dd></div>\n";
+    }
+
+    private function renderFactsHoursCell(string $language): string
+    {
+        $isEnglish = $language === 'en';
+        $openingHours = $isEnglish ? $this->en_opening_hours : $this->opening_hours;
+
+        if (! $openingHours || empty($openingHours['seasons'])) {
+            return '';
+        }
+
+        $seasons = $this->sortSeasonsByDate($openingHours['seasons']);
+        $defaultIndex = $this->defaultVisibleSeasonIndex($seasons);
+        $blocks = '';
+
+        foreach ($seasons as $index => $season) {
+            $isDated = ! ($season['is_year_round'] ?? false) && ! empty($season['start_date']) && ! empty($season['end_date']);
+            $pairs = [];
+
+            foreach ($this->compactDayLines(
+                $this->transformManualOpeningHoursToTimetable($season['time_slots'] ?? []),
+                $isEnglish
+            ) as [$days, $time]) {
+                $pairs[] = '<span class="am-facts-day">'.e($days).'</span> <span class="am-facts-time">'.e($time).'</span>';
+            }
+
+            $content = '<span class="am-facts-schedule">'.implode(' ', $pairs).'</span>';
+
+            if ($isDated) {
+                $dateRange = $this->formatDateRange($season['start_date'], $season['end_date'], $language);
+                $title = ! empty($season['name'])
+                    ? $season['name'].($dateRange ? ' ('.$dateRange.')' : '')
+                    : $dateRange;
+
+                if ($title !== '') {
+                    $content = '<span class="am-facts-season-title">'.e($title).'</span> '.$content;
+                }
+            }
+
+            $blocks .= $this->renderFactsSeasonBlock(
+                $content,
+                $index !== $defaultIndex,
+                $isDated ? $season['start_date'] : null,
+                $isDated ? $season['end_date'] : null
+            );
+        }
+
+        return '    <div class="am-facts-cell am-facts-hours"><dt>'.($isEnglish ? 'Opening hours' : 'Öffnungszeiten').'</dt>'
+            .$blocks."</div>\n";
+    }
+
+    private function renderFactsPriceCell(string $language): string
+    {
+        $isEnglish = $language === 'en';
+        $blocks = '';
+
+        foreach ($this->prices ?? [] as $section) {
+            $row = collect($section['rows'] ?? [])
+                ->first(fn (mixed $candidate): bool => is_array($candidate) && $this->hasUsablePrice($candidate));
+
+            if ($row === null) {
+                continue;
+            }
+
+            $amount = ($row['is_free'] ?? false)
+                ? ($isEnglish ? 'free' : 'gratis')
+                : $this->formatPrice($row['amount'], $language);
+            $label = $this->priceText($row, 'label', $language);
+            $hasSeasonDates = ! empty($section['start_date']) && ! empty($section['end_date']);
+
+            $blocks .= $this->renderFactsSeasonBlock(
+                '<strong>'.e($amount).'</strong>'.($label !== null ? ' '.e($label) : ''),
+                $blocks !== '',
+                $hasSeasonDates ? $section['start_date'] : null,
+                $hasSeasonDates ? $section['end_date'] : null
+            );
+        }
+
+        if ($blocks === '') {
+            return '';
+        }
+
+        $footer = $isEnglish ? ($this->en_price_footer ?: $this->price_footer) : ($this->price_footer ?: $this->en_price_footer);
+
+        if ($footer) {
+            $blocks .= '<dd class="am-facts-note">'.nl2br(e($footer)).'</dd>';
+        }
+
+        return '    <div class="am-facts-cell am-facts-price"><dt class="am-facts-price-label">'
+            .($isEnglish ? 'Admission' : 'Eintritt').'</dt>'.$blocks."</div>\n";
+    }
+
+    private function renderFactsTransitCell(string $language): string
+    {
+        $isEnglish = $language === 'en';
+        $prefix = $isEnglish ? 'en_' : '';
+        $lines = $this->{$prefix.'transit_lines'};
+        $stop = $this->{$prefix.'transit_stop'};
+        $parking = $this->{$prefix.'parking'};
+
+        if (blank($lines) && blank($stop) && blank($parking)) {
+            return '';
+        }
+
+        $content = filled($lines) ? '<dd>'.nl2br(e($lines)).'</dd>' : '';
+
+        if (filled($stop)) {
+            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Stop ' : 'Haltestelle ').nl2br(e($stop)).'</dd>';
+        }
+
+        if (filled($parking)) {
+            $content .= '<dd class="am-facts-note">'.($isEnglish ? 'Parking: ' : 'Parken: ').nl2br(e($parking)).'</dd>';
+        }
+
+        return '    <div class="am-facts-cell am-facts-transit"><dt>'.($isEnglish ? 'Getting there' : 'Anfahrt').'</dt>'
+            .$content."</div>\n";
+    }
+
+    private function renderFactsContactCell(string $language): string
+    {
+        $isEnglish = $language === 'en';
+        $website = $isEnglish ? ($this->en_website ?: $this->website) : $this->website;
+        $content = '';
+
+        if ($website) {
+            $host = preg_replace('/^www\./', '', (string) parse_url($website, PHP_URL_HOST)) ?: $website;
+            $content .= '<dd><a class="am-link" href="'.e($website).'" target="_blank" rel="noopener">'.e($host).' ↗</a></dd>';
+        }
+
+        if ($this->email) {
+            $content .= '<dd><a class="am-link am-break" href="mailto:'.e($this->email).'">'.e($this->email).'</a></dd>';
+        }
+
+        if ($content === '') {
+            return '';
+        }
+
+        return '    <div class="am-facts-cell am-facts-contact"><dt>'.($isEnglish ? 'Contact' : 'Kontakt').'</dt>'
+            .$content."</div>\n";
+    }
+
+    private function renderFactsRatingCell(string $language): string
+    {
+        if (! $this->rating_value || ! $this->rating_votes_count) {
+            return '';
+        }
+
+        $isEnglish = $language === 'en';
+        $rating = (float) $this->rating_value;
+        $stars = '';
+
+        for ($i = 1; $i <= 5; $i++) {
+            $stars .= '<span class="am-star am-star-'.($i <= round($rating) ? 'full' : 'empty').'">★</span>';
+        }
+
+        return '    <div class="am-facts-cell am-facts-rating"><dt>'.($isEnglish ? 'Rating' : 'Bewertung').'</dt>'
+            .'<dd><strong>'.number_format($rating, 1, $isEnglish ? '.' : ',', '').'</strong>'
+            .($isEnglish ? ' of 5 ' : ' von 5 ')
+            .'<span class="am-facts-stars" role="img" aria-label="'.$rating.' / 5">'.$stars."</span></dd></div>\n";
+    }
+
+    /**
+     * Up to three features; the rest is shown as a count.
+     */
+    private function renderFactsAccessibilityCell(string $language): string
+    {
+        $attributes = $this->accessibilityAttributes;
+
+        if ($attributes->isEmpty()) {
+            return '';
+        }
+
+        $isEnglish = $language === 'en';
+        $content = '';
+
+        foreach ($attributes->take(3) as $attribute) {
+            $content .= '<dd class="am-facts-check"><span class="am-mark" aria-hidden="true">✓</span> '
+                .e($isEnglish ? $attribute->name_en : $attribute->name_de).'</dd>';
+        }
+
+        $remaining = $attributes->count() - 3;
+
+        if ($remaining > 0) {
+            $content .= '<dd class="am-facts-note">+ '.$remaining.($isEnglish ? ' more' : ' weitere').'</dd>';
+        }
+
+        return '    <div class="am-facts-cell am-facts-accessibility"><dt>'.($isEnglish ? 'Accessibility' : 'Barrierefreiheit').'</dt>'
+            .$content."</div>\n";
+    }
+
+    /**
+     * One selectable season block; the plugin script toggles `am-facts-inactive` by date.
+     */
+    private function renderFactsSeasonBlock(string $contentHtml, bool $isInactive, ?string $start, ?string $end): string
+    {
+        $class = 'am-facts-season'.($isInactive ? ' am-facts-inactive' : '');
+        $dates = $start !== null && $end !== null
+            ? ' data-season-start="'.e($start).'" data-season-end="'.e($end).'"'
+            : '';
+
+        return "<dd class=\"{$class}\"{$dates}>{$contentHtml}</dd>";
+    }
+
+    /**
+     * Index of the season block rendered without `am-facts-inactive`: the first year-round
+     * (undated) block, else the first block. Deliberately independent of the current date,
+     * so regenerating the widget in another season does not change the stored HTML.
+     *
+     * @param  list<array<string, mixed>>  $seasons
+     */
+    private function defaultVisibleSeasonIndex(array $seasons): int
+    {
+        foreach ($seasons as $index => $season) {
+            if (($season['is_year_round'] ?? false) || empty($season['start_date']) || empty($season['end_date'])) {
+                return $index;
+            }
+        }
+
+        return array_key_first($seasons) ?? 0;
+    }
+
+    /**
+     * Groups days with equal opening times as pairs of days and times,
+     * e.g. [["Mo", "geschlossen"], ["Di–Do", "9–17 Uhr"]].
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $timetable
+     * @return list<array{0: string, 1: string}>
+     */
+    private function compactDayLines(array $timetable, bool $isEnglish): array
+    {
+        $dayLabels = $isEnglish
+            ? ['monday' => 'Mon', 'tuesday' => 'Tue', 'wednesday' => 'Wed', 'thursday' => 'Thu', 'friday' => 'Fri', 'saturday' => 'Sat', 'sunday' => 'Sun']
+            : ['monday' => 'Mo', 'tuesday' => 'Di', 'wednesday' => 'Mi', 'thursday' => 'Do', 'friday' => 'Fr', 'saturday' => 'Sa', 'sunday' => 'So'];
+        $closedText = $isEnglish ? 'closed' : 'geschlossen';
+
+        $valuesByDay = [];
+
+        foreach (array_keys($dayLabels) as $day) {
+            $valuesByDay[$day] = empty($timetable[$day])
+                ? $closedText
+                : $this->formatOpeningSlots($timetable[$day], $isEnglish);
+        }
+
+        $distinctValues = array_unique($valuesByDay);
+
+        if (count($distinctValues) === 1 && reset($distinctValues) !== $closedText) {
+            return [[$isEnglish ? 'Daily' : 'Täglich', reset($distinctValues)]];
+        }
+
+        $dayIndexesByValue = [];
+
+        foreach (array_values($valuesByDay) as $dayIndex => $value) {
+            $dayIndexesByValue[$value][] = $dayIndex;
+        }
+
+        $labels = array_values($dayLabels);
+        $lines = [];
+
+        foreach ($dayIndexesByValue as $value => $dayIndexes) {
+            $runs = [];
+            $runStart = $previous = null;
+
+            foreach ($dayIndexes as $dayIndex) {
+                if ($previous !== null && $dayIndex === $previous + 1) {
+                    $previous = $dayIndex;
+
+                    continue;
+                }
+
+                if ($runStart !== null) {
+                    $runs[] = $runStart === $previous ? $labels[$runStart] : $labels[$runStart].'–'.$labels[$previous];
+                }
+
+                $runStart = $previous = $dayIndex;
+            }
+
+            $runs[] = $runStart === $previous ? $labels[$runStart] : $labels[$runStart].'–'.$labels[$previous];
+            $lines[] = [implode(', ', $runs), (string) $value];
+        }
+
+        return $lines;
     }
 
     /**
