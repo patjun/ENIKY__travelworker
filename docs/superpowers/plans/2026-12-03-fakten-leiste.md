@@ -985,7 +985,7 @@ Die automatische Regel (Adresse plus zwei von Öffnungszeiten, Eintritt, Anfahrt
 - Gespeichert in `facts_topics` (JSON, gilt für DE und EN). Ohne Auswahl keine Leiste; es gibt keine Vorbelegung.
 - Unter den Dropdowns zeigen DE- und EN-Vorschau die Leiste mit den gespeicherten Daten und der aktuellen Auswahl.
 - Speichern wird verhindert, wenn ein gewähltes Thema in DE oder EN keine Daten hat, auch wenn die Daten in einem anderen Tab geleert werden. Die Meldung nennt Thema und Sprache.
-- Die Fußzeile „Mehr Info – Offizielle Webseite“ bleibt.
+- Die Fußzeile „Mehr Infos – Offizielle Webseite“ bleibt.
 - Das Plugin bleibt unverändert bis auf CSS für die neuen Zellen (`.am-facts-contact`, `.am-facts-rating`, `.am-facts-check`); die CSS-Kopie der Admin-Vorschau ist angeglichen.
 
 ## Completion summary

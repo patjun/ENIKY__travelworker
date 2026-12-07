@@ -578,7 +578,7 @@ class Attraction extends Model
                 ? "Official website of {$name} (opens in a new tab)"
                 : "Offizielle Webseite von {$name} (öffnet in neuem Tab)";
 
-            $html .= '  <div class="am-facts-more"><span>'.($isEnglish ? 'More info' : 'Mehr Info').'</span>'
+            $html .= '  <div class="am-facts-more"><span>'.($isEnglish ? 'More info' : 'Mehr Infos').'</span>'
                 .'<a class="am-link" href="'.e($website).'" target="_blank" rel="noopener" aria-label="'.e($ariaLabel).'">'
                 .e($linkLabel)."</a></div>\n";
         }

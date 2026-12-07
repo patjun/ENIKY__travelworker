@@ -378,7 +378,7 @@ class AttractionFactsWidgetTest extends TestCase
         $de = $attraction->generateFactsHtml('de');
         $en = $attraction->generateFactsHtml('en');
 
-        $this->assertStringContainsString('<span>Mehr Info</span>', $de);
+        $this->assertStringContainsString('<span>Mehr Infos</span>', $de);
         $this->assertStringContainsString('href="https://muzeum.example/pl"', $de);
         $this->assertStringContainsString('Offizielle Webseite →', $de);
         $this->assertStringContainsString('aria-label="Offizielle Webseite von Muzeum (öffnet in neuem Tab)"', $de);
