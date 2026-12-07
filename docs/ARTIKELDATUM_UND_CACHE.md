@@ -111,15 +111,19 @@ Warum: `--force` schickt das aktuelle HTML aller Attraktionen ohne Änderungsdat
 
 Das frühere „zur Erfassung des Ausgangszustands neu generieren“ gilt nicht mehr als Empfehlung.
 
-### Einführung des Fakten-Widgets
+### Einführung der Fakten-Leiste
 
-`facts_html` und `en_facts_html` sind für jede bestehende Attraktion neu und zunächst leer. Das erste Erzeugen zählt als Änderung (bisherige HTML leer) und setzt `facts_changed_at`. Datiert werden nur Beiträge, die `[attraction_facts]` enthalten, beim Rollout also keine. Trotzdem beim Ausrollen:
+Das Fakten-Widget hat den Shortcode `[attraction_facts id="…"]` und erscheint außerdem als Leiste unter der Box „Kurz gesagt“ in Beiträgen, deren Feld „Attraktion für die Fakten-Leiste“ (Post-Meta `am_facts_bar_attraction`) die Attraktion enthält, `widget_facts` enthält das komplette HTML der Leiste (`Attraction::generateFactsBarHtml()`, mit Wrapper `<div class="am-facts-bar">`) und ist leer, wenn im Tab „Fakten“ keine Themen gewählt sind. WordPress gibt es unverändert aus und prüft nichts selbst. `facts_changed_at` datiert Beiträge mit dem Shortcode und Beiträge mit der Leiste.
 
-1. Plugin 1.6.0 zuerst ausrollen. Es kennt `widget_facts` und den Shortcode `attraction_facts`; ein älteres Plugin ignoriert das neue Feld.
-2. Laravel deployen (die Migration läuft mit dem Deploy-Script).
-3. `php artisan locations:regenerate-widgets` auf dem Server ausführen. Das füllt `widget_facts` für alle Attraktionen und fängt die Regenerierungs-Abweichungen der übrigen Widgets ab.
-4. SOFORT danach `php artisan attractions:sync-wordpress --force`, vor dem nächsten geplanten Lauf um 02:00. `--force` sendet das neue Widget ohne `changed_at` und absorbiert die beim Regenerieren gesetzten Zeitstempel, es werden also keine Beiträge neu datiert.
-5. Nach dem Plugin-Update den WP-Rocket-Cache leeren (minifiziertes CSS/JS). Die lokale Prüfung zeigte, dass WP Rocket die alten `widgets.css` und `widgets.js` weiter auslieferte, bis der Minify-Cache geleert war.
+Reihenfolge beim Ausrollen:
+
+1. Plugin attraction-manager 1.7.0 und eniky-travel ausrollen (beide Sites). Danach den WP-Rocket-Cache leeren (minifiziertes CSS/JS); WP Rocket liefert sonst die alten `widgets.css` und `widgets.js` weiter aus.
+2. Laravel deployen (die Migration für Anfahrt und Parken läuft mit dem Deploy-Script), danach `php artisan queue:restart`.
+3. Im Admin „Renew all widgets“ ausführen. Das erzeugt alle Widgets neu, `widget_facts` also als komplette Leiste bzw. leer, und sendet sie mit `json_ld_changed_at`, ohne Beiträge zu datieren.
+4. Erst danach das Feld vorbelegen, je Site erst mit `--dry-run`:
+   `wp attraction-manager prefill-facts-bar --dry-run`, dann ohne `--dry-run` (für EN mit `--url=fromplacetoplace.travel`). Gesetzt wird nur bei Beiträgen mit genau einer Attraktions-ID in den `[attraction_*]`-Shortcodes; vorhandene Werte bleiben. Der Befehl leert den Cache jedes Beitrags, bei dem er das Feld setzt, die Leiste erscheint also sofort. Vor Schritt 3 würde WordPress noch ein älteres `widget_facts` ausgeben, deshalb diese Reihenfolge.
+
+Nicht `php artisan locations:regenerate-widgets` ohne sofort anschließendes `php artisan attractions:sync-wordpress --force` verwenden: Das Regenerieren stempelt die geänderten Widgets, und der nächste nächtliche Sync würde alle betroffenen Beiträge neu datieren. `--force` leert dagegen keinen Cache; deshalb ist „Renew all widgets“ hier der richtige Weg.
 
 ## Leere Widget-Ausgaben
 
@@ -163,13 +167,16 @@ Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Ro
 - Jeder Block mit Saison trägt `data-season-start` und `data-season-end`. Das Plugin-JS zeigt beim Laden den Block, dessen Saison heute läuft, sonst den ersten ganzjährigen, sonst die als Nächstes beginnende Saison, und blendet die übrigen per `am-facts-inactive` aus. Ohne JS bleibt der Standardblock sichtbar. Maßgeblich ist das Datum im Browser des Lesers.
 - Die gecachte HTML ist für alle Leser gleich, deshalb funktioniert das mit WP Rocket, und ein Saisonwechsel setzt kein `facts_changed_at` (die erzeugte HTML bleibt gleich).
 
-Der Shortcode `[attraction_facts id="123"]` hat ein optionales Attribut `label`. Es ersetzt die Überschrift des Preisbereichs („Eintritt“ bzw. „Admission“) durch den angegebenen Text, zum Beispiel `[attraction_facts id="123" label="Auf der Karte"]`.
+Zellen: Adresse, Öffnungszeiten (zweispaltig, Tage und Zeiten), Eintritt (erste nutzbare Zeile je Preisabschnitt, Betrag fett) und Anfahrt (Linien, „Haltestelle …“, „Parken: …“ aus `transit_lines`, `transit_stop`, `parking` bzw. `en_*`). Zellen ohne Daten entfallen. Anfahrt und Parken haben keinen Rückfall zwischen den Sprachen; das Formular verlangt das Gegenstück, sobald eine Sprache gefüllt ist.
+
+Gesendet wird als `widget_facts` die komplette Leiste (`generateFactsBarHtml()`): `<div class="am-facts-bar">` um das Widget mit den zwei oder drei Themen, die im Tab „Fakten“ gewählt sind (Spalte `facts_topics`, gilt für DE und EN), sonst leer. Erscheint oder verschwindet die Leiste, ändert sich die HTML und setzt damit `facts_changed_at`. Die Vorschau im Tab „Fakten“ folgt der Auswahl sofort.
 
 Die Vorschau im Admin steht im Tab „Location“ neben der Kontakt-Vorschau (`facts_preview` / `en_facts_preview`). Die dort eingebettete CSS-Kopie muss zur kompilierten `widgets.css` des Plugins passen.
 
 ## Plugin-Seite
 
 - Betroffene Beiträge: Veröffentlichte Beiträge und Seiten (`post`, `page`, Status `publish`), in deren `post_content` oder `wp_postmeta.meta_value` (alle Meta-Keys) der passende Shortcode (`attraction_contact`, `attraction_rating`, `attraction_hours`, `attraction_prices`, `attraction_accessibility`, `attraction_facts`) mit exakt dieser ID steht (`id="42"`, `id='42'`, `id=42`, auch mit Backslash maskierte Anführungszeichen in JSON/serialisierten Meta-Werten; `id="4"` trifft nicht `42`). Entwürfe und Revisionen werden ignoriert.
+- Fakten-Leiste: Bei `widget_facts_changed_at` werden veröffentlichte Beiträge (`post`) mit `am_facts_bar_attraction` = ID datiert und ihr Cache geleert; bei `json_ld_changed_at` wird ihr Cache geleert (die Leiste gibt das JSON-LD der Attraktion mit aus).
 - Datum: `post_modified` und `post_modified_gmt` werden direkt per `$wpdb->update` auf das gesendete `changed_at` gesetzt, nie rückwärts (nur wenn jünger als das bisherige `post_modified_gmt`). Kein `wp_update_post()`, damit keine Revisionen und keine `save_post`-Hooks anderer Plugins ausgelöst werden.
 - Cache: `clean_post_cache()` und, falls vorhanden, `rocket_clean_post()` je betroffenem Beitrag. Ohne WP Rocket kein Fehler.
 - Fehler bei Suche, Datum oder Cache-Leeren lassen das Speichern der Attraktion nicht scheitern (Protokoll per `error_log`). Ungültige Zeitstempel werden ignoriert.
@@ -197,7 +204,7 @@ Hinweis für lokale Kopien der Live-Datenbank: WP Rocket legt seine Konfiguratio
 |---|---|
 | Welches Datum | WordPress-Änderungsdatum (`post_modified` / `post_modified_gmt`) |
 | Wann | Nur bei inhaltlicher Änderung des Widgets |
-| Welche Beiträge | Nur Beiträge mit dem passenden Shortcode und exakter ID |
+| Welche Beiträge | Nur Beiträge mit dem passenden Shortcode und exakter ID; beim Fakten-Widget die Beiträge mit der Attraktion im Feld „Attraktion für die Fakten-Leiste“ |
 | Wo erkannt | In Laravel (Vergleich alt/neu in `generateWidgets()`) |
 | Plugin-Haltung | Vertraut dem gesendeten `changed_at`, kein eigener Vergleich |
 | Saisonwechsel | Zählt als echte Änderung (Besucher sehen anderen Inhalt) |

@@ -5,6 +5,8 @@
 **Repos:** Laravel (`ENIKY__travelworker`) und WordPress-Plugin (`ENIKY__travelworker_wp_plugin`)
 **Design-Vorlage:** `~/Documents/eniky/Projekte/Reiseseiten/2026-11-14 Listicle Design/Listicle-Seitentyp – entsorgungs.guru.html` (Desktop + Mobil, Beispiel „6 Sehenswürdigkeiten in Łódź“)
 
+> **Änderung 03.12.2026 (Eng-Review Fakten-Leiste, D13):** Den Shortcode `[attraction_facts]` und `Facts_Label` gibt es nicht mehr. In normalen Artikeln erscheinen die Fakten nur noch als automatische Leiste unter „Kurz gesagt“ (`docs/superpowers/plans/2026-12-03-fakten-leiste.md`). Im Listicle setzt Laravel pro Ort einen Platzhalter `<div class="am-listicle-facts" data-attraction="A" data-label="…"></div>` ins Listicle-HTML. Der Handler von `[listicle]` ersetzt ihn beim Seitenaufruf durch `widget_facts` der Attraktion A (seit 03.12.2026 die komplette Fakten-Leiste aus Laravel, leer bei zu wenig Daten), ersetzt die Preis-Überschrift durch `data-label` (escaped, ohne Doppelkodierung) und setzt das JSON-LD-Flag. Stellen unten, die noch `[attraction_facts …]` nennen, sind so zu lesen.
+
 ---
 
 ## 1. Ziel und Warum
@@ -15,7 +17,7 @@ Kernprinzip: **Fakten werden nur an der Attraktion gepflegt.** Öffnungszeiten, 
 
 ### Ziele
 - Listicle-Aufbau wie in der Vorlage: Kategorie-Zeile, Meta-Zeile, „Kurz gesagt“, Einleitung, „Alle Orte auf einen Blick“ (Karte + Sprungliste), nummerierte Orte, „Mehr über …“.
-- Neues kompaktes Attraktions-Widget **Fakten** (`[attraction_facts id=…]`), das auch in normalen Artikeln einsetzbar ist.
+- Neues kompaktes Attraktions-Widget **Fakten** (`widget_facts`), in Artikeln als automatische Leiste, im Listicle per Platzhalter (siehe Änderung 03.12.2026).
 - Faktenänderungen erreichen Listicles über den bestehenden Attraktions-Sync, inkl. Artikeldatum und WP-Rocket-Cache (siehe `docs/ARTIKELDATUM_UND_CACHE.md`).
 - Fotos werden aus der WordPress-Mediathek der jeweiligen Site gewählt **oder** in Laravel hochgeladen.
 
@@ -44,7 +46,7 @@ Kernprinzip: **Fakten werden nur an der Attraktion gepflegt.** Öffnungszeiten, 
 | Fotos | Auswahl aus der WordPress-Mediathek der jeweiligen Site **oder** Upload in Laravel; Uploads werden beim Sync in die Mediathek übertragen | Patrick |
 | Medien-Übertragung | Ein gemeinsamer Weg für hochgeladene Fotos und das Kartenbild: vor dem Erzeugen des Listicle-HTML hochladen, Attachment-ID je Site merken (siehe 4.6) | Vorschlag |
 | Aktualisierung | Ansatz A: verschachtelte Shortcodes (siehe 3) | Patrick |
-| Fakten-Widget auch einzeln | `[attraction_facts id=…]` in normalen Artikeln nutzbar | Patrick |
+| Fakten-Widget auch einzeln | ~~`[attraction_facts id=…]` in normalen Artikeln~~ ersetzt durch die automatische Leiste (03.12.2026) | Patrick |
 
 ### Erwogene Ansätze
 
@@ -60,11 +62,11 @@ Kernprinzip: **Fakten werden nur an der Attraktion gepflegt.** Öffnungszeiten, 
 Laravel                                         WordPress-Plugin
 ───────                                         ────────────────
 Attraction ─ generateWidgets() ─ facts_html ──► Attraktions-Datensatz (widget_facts)
-                                                   └► [attraction_facts id=A]
+                                                   └► Leiste unter „Kurz gesagt“ (eniky-travel)
 
 Listicle ─ generateListicleHtml(lang) ─────────► Listicle-Datensatz (html, attraction_ids, map)
    enthält Platzhalter:                            └► [listicle id=L] im Beitrag
-     [attraction_facts id=A]                          löst verschachtelt auf:
+     <div class="am-listicle-facts" data-attraction=A> löst verschachtelt auf:
      [am_image id=<attachment> …]                     Fakten, Bild (srcset), Beitragskarten
      [am_post_card id=<post>]
    Schritt 0 des Syncs: hochgeladene Fotos +
@@ -122,7 +124,7 @@ Neues Widget in `Attraction::widgetMap()` mit `facts_changed_at` / `en_facts_cha
 | Öffnungszeiten | `opening_hours` bzw. `en_opening_hours` | je Saison ein kompakter Block mit `data-season-start`/`data-season-end` (siehe unten); Tage mit gleichen Zeiten zusammengefasst, aufeinanderfolgende als Spanne („Di–Do 9–17 Uhr“), sonst als Liste („Mo, Mi 9–17 Uhr“); geschlossene Tage als „Mo geschlossen“ bzw. „Mo–Di geschlossen“; jede Gruppe eine Zeile. Nicht-ganzjährige Saison: Saisonzeitraum als erste Zeile. Entfällt ohne Daten. |
 | Preis | `prices` | je Preisgruppe mit Saison ein Block mit `data-season-*` (siehe unten); je Gruppe wird die erste Zeile mit nutzbarem Preis (`hasUsablePrice()`) angezeigt, formatiert wie im Preis-Widget, inkl. „gratis“; darunter `price_footer` bzw. `en_price_footer` (gleiche Fallbacks wie im Preis-Widget). Entfällt ohne Preise. |
 | Preis-Überschrift | Platzhalter im Widget-HTML | im Widget „Eintritt“/„Admission“; im Listicle über ein Shortcode-Attribut überschreibbar (`[attraction_facts id=A label="Auf der Karte"]`) |
-| Webseite | `website` bzw. `en_website` (Fallback `website`) | Fußzeile „Mehr Info · Offizielle Webseite →“, entfällt ohne Webseite |
+| Webseite | `website` bzw. `en_website` (Fallback `website`) | Fußzeile „Mehr Infos · Offizielle Webseite →“, entfällt ohne Webseite |
 
 **Saisons (Entscheidung nach Prüfung):** Widget-HTML entsteht nur beim Speichern, nicht täglich (siehe `docs/ARTIKELDATUM_UND_CACHE.md`, Abschnitt „Preis-Widget: aktueller Bereich im Browser“). Eine nur einmal gewählte Saison würde veralten, und tägliches Neuerzeugen würde Artikeldaten verschieben. Deshalb gilt dasselbe Muster wie beim Preis-Widget: Das Fakten-Widget enthält die kompakten Zeiten **aller** Saisons bzw. die erste Zeile **jeder** Preisgruppe, jeweils mit `data-season-start`/`data-season-end`. Laravel markiert einen datumsunabhängigen Standardblock (bei den Öffnungszeiten der erste Block ohne Saisondaten, sonst der erste Block; bei den Preisen die erste Gruppe), damit erneutes Erzeugen in einer anderen Saison die HTML und damit `facts_changed_at` nicht verändert. Das Plugin-JS (`widgets.js`) zeigt beim Laden die Saison, die heute läuft, sonst die erste ganzjährige, sonst die als Nächstes beginnende Saison, und blendet die anderen aus. Ohne JS bleibt der Standardblock sichtbar. Einen „Heute“-Hinweis gibt es in der Leiste nicht.
 
@@ -135,7 +137,7 @@ Neues Widget in `Attraction::widgetMap()` mit `facts_changed_at` / `en_facts_cha
 3. Box „Kurz gesagt“: `summary` + geordnete Liste der Top-Picks (Link `#platz-N` + `top_pick_text`)
 4. Einleitung (`intro`)
 5. „Alle Orte auf einen Blick“: `[am_image id=<map_wp_{lang}_id>]` (Kartenbild, ID aus Schritt 0 des Syncs) + Pins (absolut positionierte Links in %) + Sprungliste. Ohne Kartenbild nur die Sprungliste in voller Breite.
-6. Pro Ort eine `<section id="platz-N">`: Nummern-Marker, Kategorie, Titel (`h2`), `[am_image id=… alt="…" caption="…"]`, Text + „Mehr erfahren.“ (wenn `article_url`), „Unser Tipp“ (wenn `tip`), `[attraction_facts id=A label="…"]`.
+6. Pro Ort eine `<section id="platz-N">`: Nummern-Marker, Kategorie, Titel (`h2`), `[am_image id=… alt="…" caption="…"]`, Text + „Mehr erfahren.“ (wenn `article_url`), „Unser Tipp“ (wenn `tip`), Fakten-Platzhalter `<div class="am-listicle-facts" data-attraction="A" data-label="…"></div>`.
 7. „Mehr über <Stadt>“: `[am_post_card id=P]` je ausgewähltem Beitrag.
 
 Alle Texte werden escaped bzw. Rich-Text-Felder auf erlaubte Tags gefiltert. Shortcode-Attributwerte dürfen keine `]` / `"` enthalten (escapen).
