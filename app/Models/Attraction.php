@@ -133,9 +133,11 @@ class Attraction extends Model
     }
 
     /**
-     * Copies the attraction with „Kopie “ before the German and „Copy “ before the English name, including its
-     * accessibility features. The copy is new for WordPress and DataForSEO and
-     * gets its own widgets.
+     * Copies the attraction with „Kopie “ before the German and „Copy “ before the
+     * English name, including its accessibility features. The copy gets its own
+     * WordPress rows, widgets and DataForSEO jobs; Google IDs (`cid`, `place_id`)
+     * and fetched Google data are copied and belong to the original place until
+     * they are replaced.
      */
     public function duplicate(): self
     {
