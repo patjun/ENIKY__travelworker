@@ -89,6 +89,9 @@ class AttractionCopyTest extends TestCase
         $this->assertStringStartsWith('<div class="am-facts-bar">', $copy->facts_html);
         $this->assertTrue($copy->contact_info_changed_at->equalTo(Carbon::parse('2026-12-07 12:00:00')));
         $this->assertTrue($copy->en_facts_changed_at->equalTo(Carbon::parse('2026-12-07 12:00:00')));
+        $this->assertTrue($copy->rating_changed_at->equalTo(Carbon::parse('2026-12-07 12:00:00')));
+        $this->assertTrue($copy->en_prices_changed_at->equalTo(Carbon::parse('2026-12-07 12:00:00')));
+        $this->assertTrue($copy->structured_data_changed_at->equalTo(Carbon::parse('2026-12-07 12:00:00')));
     }
 
     public function test_original_stays_unchanged(): void

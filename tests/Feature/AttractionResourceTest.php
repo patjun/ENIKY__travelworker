@@ -1127,6 +1127,59 @@ class AttractionResourceTest extends TestCase
         $this->assertSame('', $attraction->facts_html);
     }
 
+    public function test_create_page_saves_two_topics_without_the_empty_dropdown(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $city = City::factory()->create();
+
+        Livewire::test(CreateAttraction::class)
+            ->assertSee('Vorschau nach dem ersten Speichern')
+            ->fillForm([
+                'name' => 'Zoo',
+                'en_name' => 'Zoo',
+                'city_id' => $city->id,
+                'street' => 'Hardenbergplatz 8',
+                'zip' => '10787',
+                'website' => 'https://zoo.example',
+                'en_website' => 'https://zoo.example',
+                'latitude' => 52.5079,
+                'longitude' => 13.3378,
+                'place_id' => 'zoo_place_id',
+                'facts_topics' => ['contact', null, 'address'],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $attraction = Attraction::query()->where('name', 'Zoo')->sole();
+        $this->assertSame(['contact', 'address'], $attraction->facts_topics);
+        $this->assertStringStartsWith('<div class="am-facts-bar">', $attraction->facts_html);
+    }
+
+    public function test_create_page_stores_no_topics_when_all_dropdowns_are_empty(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $city = City::factory()->create();
+
+        Livewire::test(CreateAttraction::class)
+            ->fillForm([
+                'name' => 'Zoo',
+                'en_name' => 'Zoo',
+                'city_id' => $city->id,
+                'street' => 'Hardenbergplatz 8',
+                'zip' => '10787',
+                'website' => 'https://zoo.example',
+                'en_website' => 'https://zoo.example',
+                'latitude' => 52.5079,
+                'longitude' => 13.3378,
+                'place_id' => 'zoo_place_id',
+                'facts_topics' => [null, null, null],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(Attraction::query()->where('name', 'Zoo')->sole()->facts_topics);
+    }
+
     public function test_create_page_blocks_a_topic_without_data(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));

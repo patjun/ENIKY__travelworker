@@ -140,7 +140,7 @@ class Attraction extends Model
     public function duplicate(): self
     {
         $widgetColumns = collect(['de', 'en'])
-            ->flatMap(fn (string $language): array => self::widgetMap($language))
+            ->flatMap(fn (string $language): array => array_values(self::widgetMap($language)))
             ->flatMap(fn (array $definition): array => [$definition['html'], $definition['changed_at']])
             ->all();
 
