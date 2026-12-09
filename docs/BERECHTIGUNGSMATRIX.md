@@ -48,6 +48,11 @@
 | create cities | ✅ | ✅ | ✅ | ❌ | ❌ |
 | edit cities | ✅ | ✅ | ✅ | ❌ | ❌ |
 | delete cities | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Places (Reisezeit-Orte)** |
+| view places | ✅ | ✅ | ✅ | ❌ | ❌ |
+| create places | ✅ | ✅ | ✅ | ❌ | ❌ |
+| edit places | ✅ | ✅ | ✅ | ❌ | ❌ |
+| delete places | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Countries** |
 | view countries | ✅ | ✅ | ✅ | ✅ | ✅ |
 | create countries | ✅ | ✅ | ✅ | ❌ | ❌ |

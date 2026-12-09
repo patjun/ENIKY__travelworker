@@ -2,10 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
 use App\Models\User;
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionSeeder extends Seeder
 {
@@ -15,7 +16,7 @@ class RolePermissionSeeder extends Seeder
     public function run(): void
     {
         // Reset cached roles and permissions
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         // Erstelle Berechtigungen
         $permissions = [
@@ -32,7 +33,7 @@ class RolePermissionSeeder extends Seeder
             'create listicles',
             'edit listicles',
             'delete listicles',
-            
+
             // Places Management
             'view attractions',
             'create attractions',
@@ -44,6 +45,10 @@ class RolePermissionSeeder extends Seeder
             'edit cities',
             'edit own cities',
             'delete cities',
+            'view places',
+            'create places',
+            'edit places',
+            'delete places',
             'view countries',
             'create countries',
             'edit countries',
@@ -52,13 +57,13 @@ class RolePermissionSeeder extends Seeder
             'create accessibility_attributes',
             'edit accessibility_attributes',
             'delete accessibility_attributes',
-            
+
             // Keywords & Changes
             'view keywords',
             'manage keywords',
             'view changes',
             'manage changes',
-            
+
             // Settings
             'view settings',
             'edit settings',
@@ -105,6 +110,7 @@ class RolePermissionSeeder extends Seeder
             'view listicles', 'create listicles', 'edit listicles', 'delete listicles',
             'view attractions', 'create attractions', 'edit attractions', 'edit own attractions', 'delete attractions',
             'view cities', 'create cities', 'edit cities', 'edit own cities', 'delete cities',
+            'view places', 'create places', 'edit places', 'delete places',
             'view countries', 'create countries', 'edit countries', 'delete countries',
             'view accessibility_attributes', 'create accessibility_attributes', 'edit accessibility_attributes', 'delete accessibility_attributes',
             'view keywords', 'manage keywords',
@@ -123,6 +129,7 @@ class RolePermissionSeeder extends Seeder
             'view listicles', 'create listicles', 'edit listicles',
             'view attractions', 'create attractions', 'edit attractions', 'edit own attractions',
             'view cities', 'create cities', 'edit cities', 'edit own cities',
+            'view places', 'create places', 'edit places',
             'view countries', 'create countries', 'edit countries',
             'view accessibility_attributes', 'create accessibility_attributes', 'edit accessibility_attributes',
             'view keywords', 'manage keywords',
@@ -155,4 +162,3 @@ class RolePermissionSeeder extends Seeder
         }
     }
 }
-
