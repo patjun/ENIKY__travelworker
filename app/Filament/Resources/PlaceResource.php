@@ -11,6 +11,8 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\HtmlString;
 
 /**
  * Places with travel season pages: coordinates for the climate data and settings for the provider widgets.
@@ -35,6 +37,27 @@ class PlaceResource extends Resource
     {
         return $form
             ->schema([
+                Forms\Components\Section::make('Klimadaten')
+                    ->visible(fn (?Place $record): bool => $record !== null)
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Placeholder::make('climate_status_display')
+                            ->label('Status')
+                            ->content(fn (Place $record): HtmlString => new HtmlString(Blade::render(
+                                '<x-filament::badge :color="$color" class="w-fit">{{ $label }}</x-filament::badge>',
+                                ['color' => $record->climate_status->color(), 'label' => $record->climate_status->label()],
+                            ))),
+                        Forms\Components\Placeholder::make('climate_computed_at_display')
+                            ->label('Berechnet am')
+                            ->content(fn (Place $record): string => $record->climate_computed_at?->format('d.m.Y H:i') ?? '–'),
+                        Forms\Components\Placeholder::make('climate_notes_display')
+                            ->label('Hinweise der Prüfung')
+                            ->columnSpanFull()
+                            ->visible(fn (Place $record): bool => ! empty($record->climate_notes))
+                            ->content(fn (Place $record): HtmlString => new HtmlString(
+                                '<ul class="list-disc ps-5">'.collect($record->climate_notes)->map(fn (string $note): string => '<li>'.e($note).'</li>')->implode('').'</ul>'
+                            )),
+                    ]),
                 Forms\Components\Section::make('Ort')
                     ->columns(2)
                     ->schema([
@@ -158,6 +181,7 @@ class PlaceResource extends Resource
     public static function getRelations(): array
     {
         return [
+            RelationManagers\ClimateNormalsRelationManager::class,
             RelationManagers\MonthsRelationManager::class,
             RelationManagers\EventsRelationManager::class,
             RelationManagers\ClimateReferencesRelationManager::class,

@@ -27,7 +27,7 @@ class MonthsRelationManager extends RelationManager
     /**
      * @return array<int, string>
      */
-    private static function monthOptions(): array
+    public static function monthOptions(): array
     {
         $months = [];
 

@@ -9,9 +9,11 @@ use App\Enums\TrafficLight;
 use App\Filament\Resources\PlaceResource;
 use App\Filament\Resources\PlaceResource\Pages\CreatePlace;
 use App\Filament\Resources\PlaceResource\Pages\EditPlace;
+use App\Filament\Resources\PlaceResource\RelationManagers\ClimateNormalsRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\ClimateReferencesRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\EventsRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\MonthsRelationManager;
+use App\Models\ClimateNormal;
 use App\Models\Country;
 use App\Models\Place;
 use Filament\Facades\Filament;
@@ -81,6 +83,71 @@ class PlaceResourceTest extends TestCase
             ->assertSuccessful()
             ->assertSeeInOrder(['Korfu', 'Keine Daten'])
             ->assertSeeInOrder(['Lissabon', 'Prüfen', '10.12.2026']);
+    }
+
+    public function test_edit_page_shows_climate_status_and_notes(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create([
+            'climate_status' => ClimateStatus::Review,
+            'climate_notes' => ['Keine Referenzwerte hinterlegt.'],
+            'climate_computed_at' => '2026-12-10 12:00:00',
+        ]);
+
+        $this->get(PlaceResource::getUrl('edit', ['record' => $place]))
+            ->assertSuccessful()
+            ->assertSee('Prüfen')
+            ->assertSee('Keine Referenzwerte hinterlegt.')
+            ->assertSee('10.12.2026');
+    }
+
+    public function test_climate_normals_are_listed_per_period_and_month(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+        $reference = $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 7, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 26.3, 'temp_min' => 22.4, 'precip_mm' => 10.7, 'rain_days' => 2, 'missing_years' => [],
+        ]);
+        $recent = $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_RECENT, 'month' => 7, 'year_from' => 2022, 'year_to' => 2026,
+            'temp_max' => 28.7, 'temp_min' => 23.8, 'precip_mm' => 4.7, 'rain_days' => 1, 'missing_years' => [],
+        ]);
+
+        Livewire::test(ClimateNormalsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])
+            ->assertCanSeeTableRecords([$reference, $recent])
+            ->assertSee('Juli')
+            ->assertSee('2022–2026')
+            ->assertSee('28.7');
+    }
+
+    public function test_editor_can_release_climate_data_in_review(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['climate_status' => ClimateStatus::Review]);
+        $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 8, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 27.1, 'temp_min' => 23.2, 'precip_mm' => 18.5, 'rain_days' => 2, 'missing_years' => [],
+        ]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionVisible('releaseClimate')
+            ->callAction('releaseClimate');
+
+        $this->assertSame(ClimateStatus::Released, $place->refresh()->climate_status);
+        $this->assertSame(3, $place->climateReferences()->count());
+    }
+
+    public function test_release_is_hidden_unless_status_is_review(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['climate_status' => ClimateStatus::Ok]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionHidden('releaseClimate');
     }
 
     public function test_author_cannot_see_places(): void
