@@ -148,6 +148,8 @@ Wie im Prompt, mit einer Änderung bei den Perioden (Review R4):
 
 ## Teil B: Abhängigkeiten im Plugin (Kurzfassung)
 
+- **Anzeige der Perioden (D20, Patrick 10.12.2026):** Hauptwerte auf den Seiten sind die letzten 5 Jahre (`recent`), 1991–2020 steht als „langjähriges Mittel“ zum Vergleich daneben, z. B. „Juli 28,7 °C (langjähriges Mittel 26,3 °C)“. Begründung: aktuell für Reisende, Ausreißer-Jahre (Korfu November 2025: 532 mm) bleiben einordnbar. Travelworker ändert nichts, der Datenvertrag enthält beide Perioden; 1991–2020 bleibt Maßstab der Plausibilitätsprüfung.
+
 - Modul im Attraction Manager, eigene Tabellen `{prefix}eniky_places`, `_climate`, `_months`, `_events`.
 - REST `POST attraction-manager/v1/places/{key}`, Berechtigung `manage_travel_data`, die die Rolle `attraction_api` und Administratoren bekommen.
 - Datensätze mit `review` werden angenommen, aber nicht angezeigt. Travelworker schickt `review` nur nach Freigabe mit Status `released`.
