@@ -911,7 +911,7 @@ Abgeleitet aus den Befunden dieser Review. Aufwand: human ÷ CC nach Faustregel 
 - [x] **T7 (P2, human: ~1h / CC: ~10min)** — Doku — DEPLOYMENT.md (CDS-Token in `.env`, kein neuer Worker), Spec-Abschnitt Format nach Testabruf
   - Surfaced by: R1, R8
   - Verify: Durchlesen
-- [ ] **T8 (P1, Plugin-Repo, eigene Spec)** — Teil B: `manage_travel_data` auch für die bestehende Rolle `attraction_api` (O10); fehlendes `climate` behält gespeicherte Werte (R11); Spanne `recent` pro Saison im Methodik-Block (R4)
+- [ ] **T8 (P1, Plugin-Repos, eigene Spec [2026-12-10-reisezeit-plugin-design.md](2026-12-10-reisezeit-plugin-design.md))** — Teil B: `manage_travel_data` auch für die bestehende Rolle `attraction_api` (O10); fehlendes `climate` behält gespeicherte Werte (R11); Spanne `recent` pro Saison im Methodik-Block (R4)
   - Surfaced by: O10, R11, R4
   - Verify: Plugin-Spec vor Teil B
 
