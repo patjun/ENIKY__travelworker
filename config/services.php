@@ -37,4 +37,9 @@ return [
         'base_url' => env('DATAFORSEO_BASE_URL', 'https://api.dataforseo.com'),
     ],
 
+    'cds' => [
+        'url' => env('CDSAPI_URL', 'https://cds.climate.copernicus.eu/api'),
+        'key' => env('CDSAPI_KEY'),
+    ],
+
 ];

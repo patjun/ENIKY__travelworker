@@ -18,16 +18,39 @@ Testorte: Korfu, Lissabon, Porto, Asturien. Weitere Orte nur über Daten.
 - **Travelworker läuft live** auf bloghelper.eniky.net (siehe [DEPLOYMENT.md](../../DEPLOYMENT.md)). Die Redaktion pflegt dort, und der Live-Travelworker pusht an das Live-WordPress. Lokal wird entwickelt und an `vonortzuort.test` gepusht. Python wird nicht gebraucht (Review R8).
 - **Aktualisierung nach jeder Jahreszeit**, nicht einmal im Januar.
 
-## Datenquelle: ERA5-Zeitreihen
+## Datenquelle: ERA5-Land und ERA5 als Zeitreihen
 
-Dataset `reanalysis-era5-single-levels-timeseries` (Copernicus Climate Data Store).
+Zwei Datasets aus dem Copernicus Climate Data Store, beide CC-BY 4.0 (Review D19, nach dem Testabruf Korfu am 10.12.2026):
 
-- Wird täglich aktualisiert, etwa **5 Tage hinter der Gegenwart**. Die jüngsten Tage sind vorläufig (ERA5T) und können 2–3 Monate später leicht korrigiert werden.
-- Variablen `2m_temperature` (K), `total_precipitation` (m, stündlich), `sea_surface_temperature` (K, nur einmal täglich aktualisiert).
-- Raster 0,25°, eine Koordinate wird auf den nächsten Rasterpunkt gelegt. Auf Inseln wie Korfu kann der Land-Punkt überwiegend Meer sein; dann fallen Höchstwerte zu niedrig aus. Die Plausibilitätsprüfung zeigt das, die Koordinate wird dann verschoben.
-- Format CSV (vermutlich als ZIP), Zeitstempel vermutlich UTC. Spaltennamen sind nicht dokumentiert. **Der Parser wird erst nach einem Testabruf für Korfu über ein Jahr geschrieben.**
-- ECMWF nennt das Dataset „experimental“ und rät von produktiver Nutzung ab, das Format kann sich ändern. Fällt es weg, ist das gerasterte Dataset `reanalysis-era5-single-levels` der Ersatz (anderer Abruf, gleiche Berechnung ab den Tageswerten). Wird jetzt nicht gebaut.
-- Zugang: kostenloser CDS-Account, Personal Access Token in `.env` (`CDSAPI_URL`, `CDSAPI_KEY`), Lizenz des Datasets einmal auf der CDS-Website akzeptieren.
+| Zweck | Dataset | Variablen | Raster | Koordinate |
+| --- | --- | --- | --- | --- |
+| Luft und Niederschlag | `reanalysis-era5-land-timeseries` | `2m_temperature` (K), `total_precipitation` (m) | 0,1°, nur Land | `land_lat`/`land_lon` |
+| Wassertemperatur | `reanalysis-era5-single-levels-timeseries` | `sea_surface_temperature` (K) | 0,25° | `sea_lat`/`sea_lon` |
+
+- Beide werden täglich aktualisiert, etwa **5 Tage hinter der Gegenwart** (laut CDS-Formular am 10.12.2026: Daten bis 04.12.). Die jüngsten Tage sind vorläufig und können später leicht korrigiert werden.
+- ECMWF nennt die Zeitreihen „experimental“, das Format kann sich ändern. Ersatz wären die gerasterten Datasets (TODOS.md).
+- Zugang: CDS-Account, Personal Access Token in `.env` (`CDSAPI_URL`, `CDSAPI_KEY`), Lizenz „CC-BY licence“ auf der CDS-Website akzeptieren (erledigt 10.12.2026). Quellenangabe auf den Seiten nötig (Teil B).
+
+### Abruf (getestet 10.12.2026)
+
+- **Abschicken:** `POST {CDSAPI_URL}/retrieve/v1/processes/{dataset}/execution`, Header `PRIVATE-TOKEN`, Body `{"inputs": {"variable": [...], "location": {"longitude": x, "latitude": y}, "date": ["YYYY-MM-DD/YYYY-MM-DD"], "data_format": "csv"}}`. Antwort `jobID`, `status: accepted`.
+- **Status:** `GET .../retrieve/v1/jobs/{jobID}` → `status` `accepted`, `running`, `successful` oder `failed`. Beim Test fertig nach 15–20 Sekunden für ein Jahr.
+- **Ergebnis:** `GET .../retrieve/v1/jobs/{jobID}/results` → `asset.value.href` (ZIP, ohne Token herunterladbar, Object Store), `file:size`, `file:checksum` (MD5).
+- **Inhalt:** ZIP mit CSV-Dateien, Stundenwerte, `valid_time` als `YYYY-MM-DD HH:MM:SS` in **UTC**, Kopfzeile mit Spaltennamen.
+  - ERA5-Land: **eine CSV je Variable**, `valid_time,t2m,latitude,longitude` und `valid_time,tp,latitude,longitude`. Koordinate ist der Rasterpunkt (Korfu 39,62/19,92 → 39,6/19,9).
+  - ERA5: eine CSV mit allen Variablen, `valid_time,sst,latitude,longitude`. Korfu Meer → 39,5/20,0.
+  - Spalten über die Kopfzeile zuordnen, nicht über die Position (die Reihenfolge wechselt, z. B. `t2m,sst,tp`).
+- **Niederschlag** ist in beiden Zeitreihen schon stündlich (nicht aufsummiert): stündliche Werte summieren, der Wert zum Zeitpunkt t gehört zur Stunde t−1.
+
+### Ergebnis Testabruf Korfu 2025 (R12)
+
+| | Aug. Höchst | Aug. Tiefst | Jahresniederschlag |
+| --- | --- | --- | --- |
+| ERA5 0,25° (alle 3 geprüften Punkte sind Meer) | 27,0 °C | 24,5 °C | 1 478 mm |
+| ERA5-Land 0,1° (39,6/19,9) | 28,0 °C | 23,0 °C | 1 443 mm |
+| Referenz Station 1991–2020 (Prompt) | 32,6 °C | | |
+
+ERA5 hat auf Korfu keinen Landpunkt, die „Lufttemperatur“ war Meeresluft. ERA5-Land trennt Tag und Nacht, bleibt aber etwa 4 °C unter den Stationshöchstwerten (Glättung der Rasterzelle an der Küste). Patrick hat entschieden: Werte unverändert veröffentlichen, mit Quellenangabe (D19). Die Plausibilitätsprüfung (D9) vergleicht ERA5-Land mit ERA5-Land und ist davon nicht betroffen. Stationswerte in `climate_references` würden dagegen dauerhaft anschlagen; nach D5 übernimmt die Freigabe die eigenen Werte 1991–2020 als Referenz.
 
 ## Teil A: Travelworker
 
@@ -721,7 +744,11 @@ Nicht jetzt entscheiden; R12 bleibt offen.
 State: pending
 Actual answer: C) Nach Testabruf prüfen (recommended), D14, Patrick 09.12.2026
 Accepted scope: nur die begrenzte Untersuchung: nach dem Testabruf Korfu ERA5 gegen die Referenzwerte vergleichen (höchstens 1 Tag), Ergebnis in dieser Spec; Hinweis, Grenzen oder Korrektur bleiben offen und brauchen eine eigene Entscheidung.
-History: –
+History: Untersuchung erledigt 10.12.2026, Ergebnis im Abschnitt „Ergebnis Testabruf Korfu 2025“.
+
+Question D19 (10.12.2026): Welche Datenquelle nutzen die Reisezeit-Seiten? Optionen: ERA5-Land + ERA5 Meer (recommended); ERA5-Land + Korrektur über Stationsreferenzen; nur ERA5 wie geplant.
+Actual answer: ERA5-Land + ERA5 Meer (recommended), D19, Patrick 10.12.2026
+Accepted scope: Luft und Niederschlag aus `reanalysis-era5-land-timeseries`, Wassertemperatur aus `reanalysis-era5-single-levels-timeseries`; keine Korrektur; Werte mit Quellenangabe veröffentlichen. R12 damit geschlossen.
 
 ### R13: Empfänger der Benachrichtigungen
 Finding: O9, INFORMATIONAL, confidence 9/10, Spec R3/R5/R6/R7 („Benachrichtigung in der Glocke“), Reviewer Outside Voice, bestätigt durch Claude
