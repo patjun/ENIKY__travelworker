@@ -182,6 +182,7 @@ class PlaceResource extends Resource
     {
         return [
             RelationManagers\ClimateNormalsRelationManager::class,
+            RelationManagers\ClimateImportsRelationManager::class,
             RelationManagers\MonthsRelationManager::class,
             RelationManagers\EventsRelationManager::class,
             RelationManagers\ClimateReferencesRelationManager::class,

@@ -9,15 +9,18 @@ use App\Enums\TrafficLight;
 use App\Filament\Resources\PlaceResource;
 use App\Filament\Resources\PlaceResource\Pages\CreatePlace;
 use App\Filament\Resources\PlaceResource\Pages\EditPlace;
+use App\Filament\Resources\PlaceResource\RelationManagers\ClimateImportsRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\ClimateNormalsRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\ClimateReferencesRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\EventsRelationManager;
 use App\Filament\Resources\PlaceResource\RelationManagers\MonthsRelationManager;
+use App\Jobs\SubmitEra5Request;
 use App\Models\ClimateNormal;
 use App\Models\Country;
 use App\Models\Place;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -148,6 +151,59 @@ class PlaceResourceTest extends TestCase
 
         Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
             ->assertActionHidden('releaseClimate');
+    }
+
+    public function test_editor_can_start_a_climate_fetch_once(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('fetchClimate');
+
+        $this->assertSame(1, $place->climateImports()->count());
+        Queue::assertPushed(SubmitEra5Request::class, 1);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionDisabled('fetchClimate');
+    }
+
+    public function test_recompute_is_offered_once_daily_values_exist(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionHidden('recomputeClimate');
+
+        $place->climateDays()->create(['date' => '2025-01-15', 'temp_max' => 12.0, 'temp_min' => 10.0, 'precip_mm' => 0.0]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('recomputeClimate');
+
+        $this->assertSame(ClimateStatus::Review, $place->refresh()->climate_status);
+        $this->assertNotNull($place->climate_computed_at);
+    }
+
+    public function test_climate_imports_are_listed_with_status_and_error(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+        $import = $place->climateImports()->create([
+            'batch_id' => 'batch-1', 'target' => 'sea', 'dataset' => 'reanalysis-era5-single-levels-timeseries',
+            'variables' => ['sea_surface_temperature'], 'date_from' => '1990-12-31', 'date_to' => '2026-12-01',
+            'status' => 'failed', 'error' => 'Zeitüberschreitung',
+        ]);
+
+        Livewire::test(ClimateImportsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])
+            ->assertCanSeeTableRecords([$import])
+            ->assertSee('Meer')
+            ->assertSee('Zeitüberschreitung')
+            ->assertSee('31.12.1990');
     }
 
     public function test_author_cannot_see_places(): void

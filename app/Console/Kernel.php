@@ -32,6 +32,16 @@ class Kernel extends ConsoleKernel
             ->dailyAt('02:00')
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/wp-sync.log'));
+
+        // Poll open ERA5 requests at the Climate Data Store
+        $schedule->command('climate:check-pending')
+            ->everyFiveMinutes()
+            ->withoutOverlapping();
+
+        // Fetch new climate months; from the 10th the previous month is complete in ERA5
+        $schedule->command('climate:update')
+            ->monthlyOn(10, '03:00')
+            ->withoutOverlapping();
     }
 
     /**

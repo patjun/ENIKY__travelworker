@@ -16,6 +16,8 @@ class ClimateImport extends Model
 
     public const STATUS_SUBMITTED = 'submitted';
 
+    public const STATUS_DOWNLOADING = 'downloading';
+
     public const STATUS_DOWNLOADED = 'downloaded';
 
     public const STATUS_IMPORTED = 'imported';
@@ -44,6 +46,20 @@ class ClimateImport extends Model
             'date_from' => 'date',
             'date_to' => 'date',
         ];
+    }
+
+    /**
+     * Moves the import to the next status only if it is still in the expected one, so a job running twice does nothing.
+     */
+    public function transition(string $from, string $to, array $attributes = []): bool
+    {
+        $updated = static::query()->whereKey($this->id)->where('status', $from)->update(['status' => $to, ...$attributes, 'updated_at' => now()]);
+
+        if ($updated === 1) {
+            $this->refresh();
+        }
+
+        return $updated === 1;
     }
 
     public function place(): BelongsTo
