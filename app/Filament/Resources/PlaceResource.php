@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\ClimateStatus;
 use App\Filament\Resources\PlaceResource\Pages;
 use App\Filament\Resources\PlaceResource\RelationManagers;
 use App\Models\Place;
@@ -128,9 +129,19 @@ class PlaceResource extends Resource
                 Tables\Columns\TextColumn::make('country.name_de')
                     ->label('Land')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('climate_status')
+                    ->label('Klimadaten')
+                    ->badge()
+                    ->formatStateUsing(fn (ClimateStatus $state): string => $state->label())
+                    ->color(fn (ClimateStatus $state): string => $state->color()),
+                Tables\Columns\TextColumn::make('climate_computed_at')
+                    ->label('Berechnet am')
+                    ->date('d.m.Y')
+                    ->placeholder('–')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('months_count')
                     ->counts('months')
-                    ->label('Monate'),
+                    ->label('Monate bewertet'),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->dateTime()
                     ->sortable()

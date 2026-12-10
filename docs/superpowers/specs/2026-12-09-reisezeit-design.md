@@ -50,6 +50,8 @@ Zwei Datasets aus dem Copernicus Climate Data Store, beide CC-BY 4.0 (Review D19
 | ERA5-Land 0,1° (39,6/19,9) | 28,0 °C | 23,0 °C | 1 443 mm |
 | Referenz Station 1991–2020 (Prompt) | 32,6 °C | | |
 
+Voller Abruf Korfu ERA5-Land 31.12.1990–01.12.2026 in einem Stück (10.12.2026): fertig nach 37 s, ZIP 4 MB, Einlesen 13 119 Tage in 1,9 s bei 87 MB Speicher. Eine Teilung in 10-Jahres-Blöcke ist damit vorerst nicht nötig. Ergebnis 1991–2020: August 27,1/23,2 °C, Dezember 201 mm (Referenz 195 mm).
+
 ERA5 hat auf Korfu keinen Landpunkt, die „Lufttemperatur“ war Meeresluft. ERA5-Land trennt Tag und Nacht, bleibt aber etwa 4 °C unter den Stationshöchstwerten (Glättung der Rasterzelle an der Küste). Patrick hat entschieden: Werte unverändert veröffentlichen, mit Quellenangabe (D19). Die Plausibilitätsprüfung (D9) vergleicht ERA5-Land mit ERA5-Land und ist davon nicht betroffen. Stationswerte in `climate_references` würden dagegen dauerhaft anschlagen; nach D5 übernimmt die Freigabe die eigenen Werte 1991–2020 als Referenz.
 
 ## Teil A: Travelworker

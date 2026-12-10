@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\ClimateMetric;
+use App\Enums\ClimateStatus;
 use App\Enums\Crowds;
 use App\Enums\TrafficLight;
 use App\Filament\Resources\PlaceResource;
@@ -64,6 +65,22 @@ class PlaceResourceTest extends TestCase
         $this->get(PlaceResource::getUrl('index'))->assertSuccessful();
         $this->get(PlaceResource::getUrl('create'))->assertSuccessful();
         $this->get(PlaceResource::getUrl('edit', ['record' => $place]))->assertSuccessful();
+    }
+
+    public function test_list_shows_whether_climate_data_exists(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        Place::factory()->create(['name_de' => 'Korfu']);
+        Place::factory()->create([
+            'name_de' => 'Lissabon',
+            'climate_status' => ClimateStatus::Review,
+            'climate_computed_at' => '2026-12-10 12:00:00',
+        ]);
+
+        $this->get(PlaceResource::getUrl('index'))
+            ->assertSuccessful()
+            ->assertSeeInOrder(['Korfu', 'Keine Daten'])
+            ->assertSeeInOrder(['Lissabon', 'Prüfen', '10.12.2026']);
     }
 
     public function test_author_cannot_see_places(): void

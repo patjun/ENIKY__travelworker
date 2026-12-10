@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ClimateStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Place extends Model
 {
     use HasFactory;
+
+    protected $attributes = [
+        'climate_status' => 'none',
+    ];
 
     protected $fillable = [
         'key',
@@ -28,6 +33,10 @@ class Place extends Model
         'viator_tags',
         'gyg_radius_km',
         'wp_category_slug',
+        'climate_status',
+        'climate_notes',
+        'climate_computed_at',
+        'pushed_at',
     ];
 
     protected function casts(): array
@@ -39,6 +48,10 @@ class Place extends Model
             'sea_lon' => 'float',
             'viator_tags' => 'array',
             'gyg_radius_km' => 'integer',
+            'climate_status' => ClimateStatus::class,
+            'climate_notes' => 'array',
+            'climate_computed_at' => 'datetime',
+            'pushed_at' => 'datetime',
         ];
     }
 
@@ -60,5 +73,20 @@ class Place extends Model
     public function climateReferences(): HasMany
     {
         return $this->hasMany(ClimateReference::class);
+    }
+
+    public function climateImports(): HasMany
+    {
+        return $this->hasMany(ClimateImport::class);
+    }
+
+    public function climateDays(): HasMany
+    {
+        return $this->hasMany(ClimateDay::class);
+    }
+
+    public function climateNormals(): HasMany
+    {
+        return $this->hasMany(ClimateNormal::class);
     }
 }
