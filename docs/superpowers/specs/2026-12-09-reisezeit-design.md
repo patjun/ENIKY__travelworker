@@ -885,30 +885,30 @@ Approval readiness: PASS — geprüft R1 (D3), R2 (D4, gegenstandslos seit D10),
 ### Implementation Tasks
 Abgeleitet aus den Befunden dieser Review. Aufwand: human ÷ CC nach Faustregel (Gerüst ~100x, Tests ~50x, Features ~30x).
 
-- [ ] **T1 (P1, human: ~1 Tag / CC: ~30min)** — Orte — Tabellen `places`, `place_months`, `place_events`, `climate_references`, Modelle, Factories, Enums, `PlaceResource` in der Gruppe „Places Management“, Berechtigung `edit places` (R13)
+- [x] **T1 (P1, human: ~1 Tag / CC: ~30min)** — Orte — Tabellen `places`, `place_months`, `place_events`, `climate_references`, Modelle, Factories, Enums, `PlaceResource` in der Gruppe „Places Management“, Berechtigung `edit places` (R13)
   - Surfaced by: Scope (D2), R13
   - Files: database/migrations, app/Models, app/Enums, app/Filament/Resources/PlaceResource*, database/seeders/RolePermissionSeeder.php, docs/BERECHTIGUNGSMATRIX.md
   - Verify: `php artisan test --compact --filter=Place`
-- [ ] **T2 (P1, Patrick: ~15min)** — CDS — Account und Token anlegen, Lizenz des Datasets akzeptieren (R9)
+- [x] **T2 (P1, Patrick: ~15min)** — CDS — Account und Token anlegen, Lizenz des Datasets akzeptieren (R9)
   - Surfaced by: R9 (D11)
   - Verify: Token liegt per privater Eingabe in `.env`
-- [ ] **T3 (P1, human: ~3h / CC: ~20min)** — CdsClient — Laravel-`Http`-Client für Abschicken/Status/Ergebnis/Download, Testabruf Korfu Land+Meer über ein Jahr, Format in der Spec festhalten (R8, R9)
+- [x] **T3 (P1, human: ~3h / CC: ~20min)** — CdsClient — Laravel-`Http`-Client für Abschicken/Status/Ergebnis/Download, Testabruf Korfu Land+Meer über ein Jahr, Format in der Spec festhalten (R8, R9)
   - Surfaced by: R8 (D10), R9 (D11)
   - Files: app/Services/CdsClient.php, config/services.php, .env.example, Spec
   - Verify: Testabruf liefert Dateien; `php artisan test --compact --filter=CdsClient`
-- [ ] **T4 (P1, human: ~2 Tage / CC: ~1h)** — Berechnung — `climate_imports` (mit `batch_id`), `climate_days`, `climate_normals`, `Era5CsvReader`, `ClimateCalculator`, `PlausibilityChecker` inkl. R3, R4, R7, Korrekturen O6, O12; Untersuchung R12
+- [x] **T4 (P1, human: ~2 Tage / CC: ~1h)** — Berechnung — `climate_imports` (mit `batch_id`), `climate_days`, `climate_normals`, `Era5CsvReader`, `ClimateCalculator`, `PlausibilityChecker` inkl. R3, R4, R7, Korrekturen O6, O12; Untersuchung R12
   - Surfaced by: A3, R3, R4, R7, O6, O12, R12
   - Files: app/Services/Climate*, database/migrations, tests/Feature/Climate*
   - Verify: `php artisan test --compact --filter=Climate`
-- [ ] **T5 (P1, human: ~1 Tag / CC: ~40min)** — Ablauf — Jobs `SubmitEra5Request`, `ProcessEra5Result`, `ComputeClimateNormals`; Commands `climate:check-pending` (withoutOverlapping, 48 h, R6), `climate:update` (monatlich, R10), `climate:reimport`; Benachrichtigungen an `edit places` (R13)
+- [x] **T5 (P1, human: ~1 Tag / CC: ~40min)** — Ablauf — Jobs `SubmitEra5Request`, `ProcessEra5Result`, `ComputeClimateNormals`; Commands `climate:check-pending` (withoutOverlapping, 48 h, R6), `climate:update` (monatlich, R10), `climate:reimport`; Benachrichtigungen an `edit places` (R13)
   - Surfaced by: A2, R6, R10, R13, O5
   - Files: app/Jobs, app/Console/Commands, app/Console/Kernel.php
   - Verify: `php artisan test --compact --filter=Climate`; Regression `--filter=AttractionSeasonalStructuredDataTest`
-- [ ] **T6 (P1, human: ~4h / CC: ~20min)** — Push — `PlacePayloadBuilder` (golden JSON, `climate` nur bei ok/released, R11), `WordPressApiService::pushPlace()`, `travel:push {place?} {--dry-run}`, Auto-Push mit Hash (R5, R10)
+- [x] **T6 (P1, human: ~4h / CC: ~20min)** — Push — `PlacePayloadBuilder` (golden JSON, `climate` nur bei ok/released, R11), `WordPressApiService::pushPlace()`, `travel:push {place?} {--dry-run}`, Auto-Push mit Hash (R5, R10)
   - Surfaced by: A5, R5, R10, R11
   - Files: app/Services/PlacePayloadBuilder.php, app/Services/WordPressApiService.php, app/Console/Commands
   - Verify: `php artisan test --compact --filter=PlacePush`; Regression `--filter=AttractionSync`
-- [ ] **T7 (P2, human: ~1h / CC: ~10min)** — Doku — DEPLOYMENT.md (CDS-Token in `.env`, kein neuer Worker), Spec-Abschnitt Format nach Testabruf
+- [x] **T7 (P2, human: ~1h / CC: ~10min)** — Doku — DEPLOYMENT.md (CDS-Token in `.env`, kein neuer Worker), Spec-Abschnitt Format nach Testabruf
   - Surfaced by: R1, R8
   - Verify: Durchlesen
 - [ ] **T8 (P1, Plugin-Repo, eigene Spec)** — Teil B: `manage_travel_data` auch für die bestehende Rolle `attraction_api` (O10); fehlendes `climate` behält gespeicherte Werte (R11); Spanne `recent` pro Saison im Methodik-Block (R4)
