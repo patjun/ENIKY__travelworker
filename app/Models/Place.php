@@ -37,6 +37,7 @@ class Place extends Model
         'climate_notes',
         'climate_computed_at',
         'pushed_at',
+        'push_hash',
     ];
 
     protected function casts(): array
