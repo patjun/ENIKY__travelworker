@@ -25,3 +25,29 @@
 **Effort:** M
 **Priority:** P3
 **Depends on:** Reisezeit Teil A fertig
+
+## WordPress
+
+### Weiterleitung alter Reisezeit-URLs nach Kategorie-Wechsel
+
+**What:** Wenn eniky-travel beim Push die Kategorie einer Reisezeit-Seite nachzieht (D36), den alten Pfad an der Seite merken und per 301 auf die neue URL weiterleiten.
+
+**Why:** Ortswechsel sind selten, aber dann liefert die alte Adresse 404, Rankings und Links gehen verloren.
+
+**Context:** Spec `docs/superpowers/specs/2026-12-10-reisezeit-plugin-design.md` (R13/D36, D48). Alte Pfade als Post-Meta-Liste an der Seite; das Routing prüft sie, bevor es 404 liefert.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** Reisezeit Teil B
+
+### URL-Abgleich vor dem Entfernen von Permalink Manager Pro
+
+**What:** Vor dem Entfernen von Permalink Manager Pro alle von ihm verwalteten URIs mit den Standard-Permalinks vergleichen, für jede Abweichung eine Weiterleitung oder eigene Regel anlegen und `overview` ohne das Plugin routen.
+
+**Why:** Permalink Manager Pro verwaltet 1 408 Adressen auf vonortzuort.reisen (und die EN-Site); ohne Abgleich brechen Adressen beim Entfernen still weg, Rankings und Backlinks gehen verloren.
+
+**Context:** Entscheidung Patrick 11.12.2026: PMP wird von den Seiten entfernt. Spec `docs/superpowers/specs/2026-12-10-reisezeit-plugin-design.md` (Bestand, R1, D47). `overview` nutzt heute die PMP-Permastruktur `%category%/%overview%` (`eniky-travel/inc/cpt-overview.php`). Das URL-Skript aus Teil B (D33) vergleicht Status und Canonical vorher/nachher und lässt sich auf alle URIs erweitern.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** URL-Skript aus Reisezeit Teil B (D33)
