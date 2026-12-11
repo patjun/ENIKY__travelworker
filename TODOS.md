@@ -26,6 +26,18 @@
 **Priority:** P3
 **Depends on:** Reisezeit Teil A fertig
 
+### Dauerhaft weggefallene Touren aufräumen
+
+**What:** Touren, die länger als 90 Tage in DE und EN nicht mehr angeboten werden, im Relation Manager „Touren“ als „dauerhaft weg“ kennzeichnen und löschbar machen.
+
+**Why:** Teil C behält weggefallene Touren absichtlich, damit sie bei Rückkehr wieder an ihre Position rücken; ohne Aufräumen wachsen die Listen mit toten Einträgen.
+
+**Context:** Spec `docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md` (C2 `unavailable_since_de/_en`, C5, D61). Einstieg: Filter und Kennzeichen über `unavailable_since_*` < heute − 90 Tage in beiden Sprachen.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** Reisezeit Teil C umgesetzt
+
 ## WordPress
 
 ### Weiterleitung alter Reisezeit-URLs nach Kategorie-Wechsel
