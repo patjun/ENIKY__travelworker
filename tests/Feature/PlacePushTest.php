@@ -12,6 +12,7 @@ use Carbon\CarbonPeriod;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
@@ -23,11 +24,16 @@ class PlacePushTest extends TestCase
 
     private const API = 'https://wp.example.test/wp-json/attraction-manager/v1';
 
+    private const API_EN = 'https://en.example.test/wp-json/attraction-manager/v1';
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        config(['wordpress.de' => ['api_url' => self::API, 'username' => 'travelworker', 'password' => 'app pass word']]);
+        config([
+            'wordpress.de' => ['api_url' => self::API, 'username' => 'travelworker', 'password' => 'app pass word'],
+            'wordpress.en' => ['api_url' => null, 'username' => null, 'password' => null],
+        ]);
         Http::preventStrayRequests();
     }
 
@@ -89,8 +95,8 @@ class PlacePushTest extends TestCase
             && $request->hasHeader('Authorization', 'Basic '.base64_encode('travelworker:apppassword'))
             && $request['schema_version'] === 1);
         $place->refresh();
-        $this->assertSame('2026-12-10 12:00:00', $place->pushed_at->toDateTimeString());
-        $this->assertNotNull($place->push_hash);
+        $this->assertSame('2026-12-10 12:00:00', $place->pushed_at_de->toDateTimeString());
+        $this->assertNotNull($place->push_hash_de);
     }
 
     public function test_push_without_place_sends_every_place(): void
@@ -147,7 +153,7 @@ class PlacePushTest extends TestCase
 
         ComputeClimateNormals::dispatchSync($place->id, 'batch-1');
 
-        $this->assertNull($place->refresh()->pushed_at);
+        $this->assertNull($place->refresh()->pushed_at_de);
         $this->assertTrue($editor->notifications()->get()->contains(fn ($notification): bool => str_contains($notification->data['title'], 'WordPress')));
         Log::shouldHaveReceived('error')->withArgs(fn (string $message): bool => str_contains($message, 'korfu'))->atLeast()->once();
     }
@@ -166,7 +172,7 @@ class PlacePushTest extends TestCase
         Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
             ->callAction('pushToWordPress');
 
-        $this->assertNotNull($place->refresh()->pushed_at);
+        $this->assertNotNull($place->refresh()->pushed_at_de);
         Http::assertSentCount(1);
     }
 
@@ -179,5 +185,80 @@ class PlacePushTest extends TestCase
         $this->assertTrue($service->push($place, onlyIfChanged: true));
         $this->assertFalse($service->push($place, onlyIfChanged: true));
         $this->assertTrue($service->push($place));
+    }
+
+    private function configureEnglish(): void
+    {
+        config(['wordpress.en' => ['api_url' => self::API_EN, 'username' => 'travelworker', 'password' => 'en pass']]);
+    }
+
+    public function test_push_sends_each_language_its_own_category_slug(): void
+    {
+        $this->configureEnglish();
+        $place = $this->korfu();
+        $place->update(['wp_category_slug' => 'korfu', 'wp_category_slug_en' => 'corfu']);
+        Http::fake([self::API.'/places/korfu' => Http::response(['ok' => true]), self::API_EN.'/places/korfu' => Http::response(['ok' => true])]);
+
+        $this->assertTrue(app(PlacePushService::class)->push($place));
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::API.'/places/korfu' && $request['place']['wp_category_slug'] === 'korfu');
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::API_EN.'/places/korfu' && $request['place']['wp_category_slug'] === 'corfu'
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('travelworker:enpass')));
+        $place->refresh();
+        $this->assertNotNull($place->pushed_at_de);
+        $this->assertNotNull($place->pushed_at_en);
+        $this->assertNotSame($place->push_hash_de, $place->push_hash_en);
+    }
+
+    public function test_language_without_configuration_is_skipped(): void
+    {
+        $place = $this->korfu();
+        $this->fakeWordPress();
+
+        app(PlacePushService::class)->push($place);
+
+        Http::assertSentCount(1);
+        $this->assertNull($place->refresh()->pushed_at_en);
+    }
+
+    public function test_push_without_any_configured_language_fails(): void
+    {
+        config(['wordpress.de' => ['api_url' => null, 'username' => null, 'password' => null]]);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        app(PlacePushService::class)->push($this->korfu());
+    }
+
+    public function test_only_changed_languages_are_pushed_again(): void
+    {
+        $this->configureEnglish();
+        $place = $this->korfu();
+        Http::fake([self::API.'/places/korfu' => Http::response(['ok' => true]), self::API_EN.'/places/korfu' => Http::response(['ok' => true])]);
+        $service = app(PlacePushService::class);
+        $service->push($place, onlyIfChanged: true);
+
+        $place->update(['wp_category_slug_en' => 'corfu']);
+        $this->assertTrue($service->push($place, onlyIfChanged: true));
+
+        Http::assertSentCount(3);
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::API_EN.'/places/korfu' && $request['place']['wp_category_slug'] === 'corfu');
+    }
+
+    public function test_failed_language_does_not_stop_the_other(): void
+    {
+        $this->configureEnglish();
+        $place = $this->korfu();
+        Http::fake([self::API.'/places/korfu' => Http::response(['ok' => false], 500), self::API_EN.'/places/korfu' => Http::response(['ok' => true])]);
+
+        try {
+            app(PlacePushService::class)->push($place);
+            $this->fail('The failed German push must be reported.');
+        } catch (RequestException) {
+        }
+
+        $place->refresh();
+        $this->assertNull($place->pushed_at_de);
+        $this->assertNotNull($place->pushed_at_en);
     }
 }

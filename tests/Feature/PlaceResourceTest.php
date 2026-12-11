@@ -54,6 +54,7 @@ class PlaceResourceTest extends TestCase
             'viator_tags' => ['21972'],
             'gyg_radius_km' => 20,
             'wp_category_slug' => 'korfu',
+            'wp_category_slug_en' => 'corfu',
         ];
     }
 
@@ -239,6 +240,7 @@ class PlaceResourceTest extends TestCase
         $this->assertSame(['21972'], $place->viator_tags);
         $this->assertEqualsWithDelta(39.60, $place->sea_lat, 0.0001);
         $this->assertSame(20, $place->gyg_radius_km);
+        $this->assertSame('corfu', $place->wp_category_slug_en);
     }
 
     public function test_place_without_sea_coordinate_is_valid(): void
@@ -279,6 +281,17 @@ class PlaceResourceTest extends TestCase
             ->fillForm($data)
             ->call('create')
             ->assertHasFormErrors(['key', 'timezone', 'land_lat', 'land_lon']);
+    }
+
+    public function test_category_slugs_must_be_lowercase_letters_digits_and_hyphens(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $data = array_merge($this->validPlaceData(), ['wp_category_slug' => 'Korfu Stadt', 'wp_category_slug_en' => 'corfu/town']);
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasFormErrors(['wp_category_slug', 'wp_category_slug_en']);
     }
 
     public function test_key_must_be_unique(): void

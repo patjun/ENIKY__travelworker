@@ -34,7 +34,10 @@ class PushPlacesToWordPress extends Command
 
         foreach ($places as $place) {
             if ($this->option('dry-run')) {
-                $this->line((string) json_encode($builder->build($place), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                foreach (PlacePushService::LANGUAGES as $language) {
+                    $this->line("{$place->key} ({$language}):");
+                    $this->line((string) json_encode($builder->build($place, $language), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                }
 
                 continue;
             }

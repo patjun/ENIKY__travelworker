@@ -97,7 +97,7 @@ php8.3 artisan travel:push {key?}             # an WordPress senden
 
 **Speicher:** Die ZIP-Dateien liegen unter `storage/app/climate/{key}/{land|sea}/` und werden für `climate:reimport` aufbewahrt. Ein vollständiger Abruf ab 1991 braucht etwa 4 MB je Ort (Land) plus unter 1 MB (Meer), jeder Monatslauf einige hundert KB.
 
-**Release-Reihenfolge:** Nach jeder Berechnung mit Status „OK“ oder „Freigegeben“ pusht Travelworker automatisch an `WORDPRESS_DE_API_URL/places/{key}`. Dieser Endpunkt kommt mit dem Reisezeit-Modul des Plugins (Teil B). Bis das Plugin live ist, schlägt jeder Push mit `404` fehl und meldet sich in der Glocke. Daten werden dabei nicht verloren, sie gehen beim nächsten Push mit. Deshalb live erst Klimadaten abrufen, wenn das Plugin-Modul ausgerollt ist.
+**Release-Reihenfolge:** Nach jeder Berechnung mit Status „OK“ oder „Freigegeben“ pusht Travelworker automatisch an `WORDPRESS_DE_API_URL/places/{key}` und, wenn `WORDPRESS_EN_*` gesetzt ist, an `WORDPRESS_EN_API_URL/places/{key}` (je Sprache mit eigenem Kategorie-Slug; eine nicht konfigurierte Sprache wird übersprungen). Dieser Endpunkt kommt mit dem Reisezeit-Modul des Plugins (Teil B). Bis das Plugin live ist, schlägt jeder Push mit `404` fehl und meldet sich in der Glocke. Daten werden dabei nicht verloren, sie gehen beim nächsten Push mit. Deshalb live erst Klimadaten abrufen, wenn das Plugin-Modul ausgerollt ist.
 
 **Lokal** laufen Queue und Scheduler nicht von selbst. Zum Testen in zwei Terminals im Projektordner `php artisan queue:listen` und `php artisan schedule:work` starten; sonst bleibt ein Abruf auf „Abgeschickt“ stehen.
 

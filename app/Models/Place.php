@@ -33,11 +33,14 @@ class Place extends Model
         'viator_tags',
         'gyg_radius_km',
         'wp_category_slug',
+        'wp_category_slug_en',
         'climate_status',
         'climate_notes',
         'climate_computed_at',
-        'pushed_at',
-        'push_hash',
+        'pushed_at_de',
+        'push_hash_de',
+        'pushed_at_en',
+        'push_hash_en',
     ];
 
     protected function casts(): array
@@ -52,8 +55,17 @@ class Place extends Model
             'climate_status' => ClimateStatus::class,
             'climate_notes' => 'array',
             'climate_computed_at' => 'datetime',
-            'pushed_at' => 'datetime',
+            'pushed_at_de' => 'datetime',
+            'pushed_at_en' => 'datetime',
         ];
+    }
+
+    /**
+     * Slug of the place category on the WordPress site of the given language.
+     */
+    public function wpCategorySlug(string $language): ?string
+    {
+        return $language === 'en' ? $this->wp_category_slug_en : $this->wp_category_slug;
     }
 
     public function country(): BelongsTo

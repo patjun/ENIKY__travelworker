@@ -28,6 +28,7 @@ class PlacePayloadBuilderTest extends TestCase
             'viator_tags' => ['21972', 'abc'],
             'gyg_radius_km' => 20,
             'wp_category_slug' => 'korfu',
+            'wp_category_slug_en' => 'corfu',
             'climate_status' => $status,
             'climate_notes' => [],
             'climate_computed_at' => '2027-01-10 08:00:00',
@@ -49,7 +50,7 @@ class PlacePayloadBuilderTest extends TestCase
 
     public function test_payload_follows_the_data_contract(): void
     {
-        $payload = app(PlacePayloadBuilder::class)->build($this->korfu());
+        $payload = app(PlacePayloadBuilder::class)->build($this->korfu(), 'de');
 
         $this->assertSame([
             'schema_version' => 1,
@@ -96,20 +97,29 @@ class PlacePayloadBuilderTest extends TestCase
         $builder = app(PlacePayloadBuilder::class);
 
         $place = $this->korfu(ClimateStatus::Review);
-        $this->assertArrayNotHasKey('climate', $builder->build($place));
+        $this->assertArrayNotHasKey('climate', $builder->build($place, 'de'));
 
         $place->update(['climate_status' => ClimateStatus::None]);
-        $this->assertArrayNotHasKey('climate', $builder->build($place));
+        $this->assertArrayNotHasKey('climate', $builder->build($place, 'de'));
 
         $place->update(['climate_status' => ClimateStatus::Released]);
-        $this->assertSame('released', $builder->build($place)['climate']['plausibility']['status']);
+        $this->assertSame('released', $builder->build($place, 'de')['climate']['plausibility']['status']);
     }
 
     public function test_place_without_sea_coordinate_has_null_sea_values(): void
     {
-        $payload = app(PlacePayloadBuilder::class)->build($this->korfu(withSea: false));
+        $payload = app(PlacePayloadBuilder::class)->build($this->korfu(withSea: false), 'de');
 
         $this->assertNull($payload['place']['sea']);
         $this->assertNull($payload['climate']['periods']['recent'][0]['sea_temp']);
+    }
+
+    public function test_payload_carries_the_category_slug_of_the_target_language(): void
+    {
+        $place = $this->korfu();
+        $builder = app(PlacePayloadBuilder::class);
+
+        $this->assertSame('korfu', $builder->build($place, 'de')['place']['wp_category_slug']);
+        $this->assertSame('corfu', $builder->build($place, 'en')['place']['wp_category_slug']);
     }
 }

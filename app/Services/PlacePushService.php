@@ -3,33 +3,77 @@
 namespace App\Services;
 
 use App\Models\Place;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
+use Throwable;
 
 /**
- * Sends a place to the German WordPress site and remembers what was sent, so unchanged data is not sent again (review R10).
+ * Sends a place to the WordPress sites of all configured languages and remembers per language what was sent,
+ * so unchanged data is not sent again (review Teil A R10, Teil B D30).
  */
 class PlacePushService
 {
-    private const LANGUAGE = 'de';
+    public const LANGUAGES = ['de', 'en'];
 
     public function __construct(private readonly PlacePayloadBuilder $builder) {}
 
     /**
-     * @return bool whether the place was sent
+     * Pushes every configured language; a failing language does not stop the others, its error is thrown afterwards.
+     *
+     * @return bool whether at least one language was sent
      */
     public function push(Place $place, bool $onlyIfChanged = false): bool
     {
-        $payload = $this->builder->build($place);
+        $languages = array_values(array_filter(self::LANGUAGES, $this->isConfigured(...)));
+
+        if ($languages === []) {
+            throw new InvalidArgumentException('No WordPress site is configured.');
+        }
+
+        $sent = false;
+        $firstError = null;
+
+        foreach ($languages as $language) {
+            try {
+                $sent = $this->pushLanguage($place, $language, $onlyIfChanged) || $sent;
+            } catch (Throwable $exception) {
+                $firstError ??= $exception;
+            }
+        }
+
+        if ($firstError !== null) {
+            throw $firstError;
+        }
+
+        return $sent;
+    }
+
+    private function pushLanguage(Place $place, string $language, bool $onlyIfChanged): bool
+    {
+        $payload = $this->builder->build($place, $language);
         $hash = $this->hash($payload);
 
-        if ($onlyIfChanged && $place->push_hash === $hash) {
+        if ($onlyIfChanged && $place->{"push_hash_{$language}"} === $hash) {
             return false;
         }
 
-        (new WordPressApiService(self::LANGUAGE))->pushPlace($place->key, $payload);
+        (new WordPressApiService($language))->pushPlace($place->key, $payload);
 
-        $place->update(['pushed_at' => now(), 'push_hash' => $hash]);
+        $place->update(["pushed_at_{$language}" => now(), "push_hash_{$language}" => $hash]);
 
         return true;
+    }
+
+    private function isConfigured(string $language): bool
+    {
+        $config = config("wordpress.{$language}");
+        $configured = is_array($config) && filled($config['api_url'] ?? null) && filled($config['username'] ?? null) && filled($config['password'] ?? null);
+
+        if (! $configured) {
+            Log::info("Place push skipped: WordPress site '{$language}' is not configured.");
+        }
+
+        return $configured;
     }
 
     /**

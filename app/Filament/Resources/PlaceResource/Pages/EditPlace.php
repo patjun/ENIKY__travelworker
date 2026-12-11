@@ -53,9 +53,10 @@ class EditPlace extends EditRecord
                     ->icon('heroicon-o-code-bracket')
                     ->modalHeading('JSON für WordPress')
                     ->modalContent(fn (Place $record, PlacePayloadBuilder $builder): HtmlString => new HtmlString(
-                        '<pre class="max-h-[60vh] overflow-auto rounded-lg bg-gray-50 p-4 text-xs dark:bg-gray-900">'
-                        .e((string) json_encode($builder->build($record), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
-                        .'</pre>'
+                        collect(PlacePushService::LANGUAGES)->map(fn (string $language): string => '<h3 class="mb-2 text-sm font-semibold">'.strtoupper($language).'</h3>'
+                            .'<pre class="mb-4 max-h-[60vh] overflow-auto rounded-lg bg-gray-50 p-4 text-xs dark:bg-gray-900">'
+                            .e((string) json_encode($builder->build($record, $language), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
+                            .'</pre>')->implode('')
                     ))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Schließen'),

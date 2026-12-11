@@ -88,7 +88,14 @@ class PlaceResource extends Resource
                             ->required()
                             ->rules(['timezone:all']),
                         Forms\Components\TextInput::make('wp_category_slug')
-                            ->label('WordPress-Kategorie (Slug)')
+                            ->label('WordPress-Kategorie DE (Slug)')
+                            ->helperText('Slug der Ortskategorie auf vonortzuort.reisen, z. B. korfu. Nur Kleinbuchstaben, Ziffern und Bindestriche.')
+                            ->regex('/^[a-z0-9-]+$/')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('wp_category_slug_en')
+                            ->label('WordPress-Kategorie EN (Slug)')
+                            ->helperText('Slug der Ortskategorie auf fromplacetoplace.travel, z. B. corfu. Nur Kleinbuchstaben, Ziffern und Bindestriche.')
+                            ->regex('/^[a-z0-9-]+$/')
                             ->maxLength(255),
                     ]),
                 Forms\Components\Section::make('Koordinaten')

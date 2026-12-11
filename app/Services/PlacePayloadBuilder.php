@@ -23,9 +23,11 @@ class PlacePayloadBuilder
     private const NORMAL_FIELDS = ['month', 'year_from', 'year_to', 'temp_max', 'temp_min', 'precip_mm', 'rain_days', 'sea_temp', 'sunshine_h'];
 
     /**
+     * Payload for the WordPress site of one language; only the category slug differs between languages.
+     *
      * @return array<string, mixed>
      */
-    public function build(Place $place): array
+    public function build(Place $place, string $language): array
     {
         $place->loadMissing(['months', 'events', 'climateNormals']);
 
@@ -35,7 +37,7 @@ class PlacePayloadBuilder
                 'key' => $place->key,
                 'name' => ['de' => $place->name_de, 'en' => $place->name_en],
                 'timezone' => $place->timezone,
-                'wp_category_slug' => $place->wp_category_slug,
+                'wp_category_slug' => $place->wpCategorySlug($language),
                 'land' => ['lat' => $place->land_lat, 'lon' => $place->land_lon],
                 'sea' => $place->sea_lat !== null && $place->sea_lon !== null
                     ? ['lat' => $place->sea_lat, 'lon' => $place->sea_lon]
