@@ -21,7 +21,7 @@ Pro Ort fünf Seiten auf vonortzuort.reisen: Übersicht „Beste Reisezeit“ un
 | --- | --- |
 | WordPress | 7.1.5, Multisite mit Subdomains/Domain-Mapping: Blog 1 `vonortzuort.test` (`wp_`), Blog 2 `fromplacetoplace.test` (`wp_2_`), PHP 8.3 |
 | Theme | klassisch, Genesis 3.6.2 + Child Essence Pro 1.2.9; `single.php` ruft `genesis()`; eigene `single-overview.php` und `single-airport.php` im Child-Theme |
-| URLs | Permalink-Struktur `/%category%/%postname%/`, Kategorie-Basis leer. **Permalink Manager Pro 2.5.4** verwaltet alle URIs (1 408 Einträge), Permastruktur `overview: %category%/%overview%` |
+| URLs | Permalink-Struktur `/%category%/%postname%/`, Kategorie-Basis leer. **Permalink Manager Pro 2.5.4** verwaltet alle URIs (1 408 Einträge), Permastruktur `overview: %category%/%overview%`. Soll von den Seiten entfernt werden (Entscheidung Patrick, 11.12.2026), wird hier nicht eingeplant |
 | Testorte | `griechenland/korfu` (term 25), `portugal/lissabon` (212), `portugal/porto` (621), `spanien/asturien` (644) |
 | Kollisionen | keine Beiträge, Seiten oder Rewrite-Regeln mit `reisezeit`; nur zwei Lottie-Anhänge `beste-reisezeit-sun` |
 | SEO | Yoast 28.1, XML-Sitemap an, Yoast-Breadcrumbs aus, **Genesis-Breadcrumbs** an; MultilingualPress netzwerkweit aktiv (hreflang) |
@@ -57,7 +57,14 @@ Pro Ort fünf Seiten auf vonortzuort.reisen: Übersicht „Beste Reisezeit“ un
 
 **Seitentyp `reisezeit`:** `public`, `show_in_rest`, Kategorien, Unterstützung für Titel, Editor, Beitragsbild, Autor, Revisionen, Auszug. Meta `et_place_key` und `et_season` (`overview`, `spring`, `summer`, `autumn`, `winter`). Je Ort und Saison höchstens eine veröffentlichte Seite; die Meta-Box warnt bei Dubletten.
 
-**URLs:** `/{kategoriepfad}/reisezeit/` (Übersicht) und `/{kategoriepfad}/reisezeit/{saison}/` mit `fruehling`, `sommer`, `herbst`, `winter`. Der Kategoriepfad kommt aus der Hauptkategorie des Beitrags, z. B. `/griechenland/korfu/reisezeit/herbst/`. Umsetzung offen, siehe R1.
+**URLs:** `/{kategoriepfad}/reisezeit/` (Übersicht) und `/{kategoriepfad}/reisezeit/{saison}/` mit `fruehling`, `sommer`, `herbst`, `winter`. Der Kategoriepfad kommt aus der Hauptkategorie des Beitrags, z. B. `/griechenland/korfu/reisezeit/herbst/`.
+
+**Umsetzung (R1 entschieden):** ohne Permalink Manager Pro, nur mit WordPress-Bordmitteln:
+- eigene Rewrite-Regeln (`add_rewrite_rule`, oben eingereiht) für `(.+?)/reisezeit/?$` und `(.+?)/reisezeit/(fruehling|sommer|herbst|winter)/?$` mit den Query-Variablen `et_rz_path` und `et_rz_season`
+- Auflösung in `request` bzw. `pre_get_posts`: Kategoriepfad → Term (`get_category_by_path`), dazu die Seite mit passender Kategorie und `et_season`; nichts gefunden → 404
+- `post_type_link` baut den Permalink aus der Hauptkategorie und der Saison; `rewrite => false` am Seitentyp
+- Flush nur bei Aktivierung und Versionswechsel, nicht bei jedem Laden
+- Solange Permalink Manager Pro noch aktiv ist: Seitentyp dort ausschließen (`permalink_manager_excluded_post_types` bzw. Einstellung), damit er keine eigenen URIs anlegt; die Regeln funktionieren mit und ohne Plugin. Test lokal in beiden Zuständen.
 
 **Kategorie-Archive:** Laut Prompt per `pre_get_posts` den Typ `reisezeit` in Kategorie-Abfragen aufnehmen, damit die Seiten unter `/griechenland/korfu/` erscheinen. Offen, siehe R6.
 
@@ -132,7 +139,7 @@ Release: Attraction Manager vor eniky-travel; beide vor dem ersten Live-Abruf in
 
 ## Abnahme
 
-- Korfu-Übersicht und Herbstseite lokal unter `/griechenland/korfu/reisezeit/` und `/griechenland/korfu/reisezeit/herbst/` erreichbar, ohne 404, bestehende Beiträge unverändert (Stichprobe der Permalink-Manager-URIs vorher/nachher).
+- Korfu-Übersicht und Herbstseite lokal unter `/griechenland/korfu/reisezeit/` und `/griechenland/korfu/reisezeit/herbst/` erreichbar, ohne 404, bestehende Beiträge unverändert (Stichprobe von Beitrags- und Kategorie-URLs vorher/nachher). Die Reisezeit-URLs funktionieren mit aktivem und mit deaktiviertem Permalink Manager Pro.
 - Klimatabelle entspricht dem Push, nach neuem Push sofort aktuell (WP-Rocket-Cache geleert).
 - Klimatabelle, Ampel und Events als HTML im Quelltext.
 - Viator/GetYourGuide aus → Seite intakt.
@@ -141,7 +148,7 @@ Release: Attraction Manager vor eniky-travel; beide vor dem ersten Live-Abruf in
 
 ## Offene Fragen für das Plan-Review
 
-- **R1 URLs:** Permalink Manager Pro verwaltet alle URIs. Entweder (a) die URI über dessen Filter für Standard-URIs aus Kategoriepfad + `reisezeit` + Saison bilden und Permalink Manager das Routing überlassen, wie bei `overview`, oder (b) eigene Rewrite-Regeln plus `post_type_link` und den Seitentyp in Permalink Manager ausschließen. (a) passt zum Bestand, (b) entspricht dem Prompt.
+- **R1 URLs:** entschieden: eigene Rewrite-Regeln, kein Permalink Manager Pro (wird von den Seiten entfernt), siehe B2.
 - **R2 Zugriff eniky-travel → Daten:** Funktion `am_get_travel_place()` mit `function_exists`-Prüfung (Plugin-Abhängigkeit) oder Daten zusätzlich als Post-Meta an die Seiten schreiben.
 - **R3 JSON-LD:** eigener `<script>` neben Yoast (doppeltes `Article`) oder Yoast-Graph über `wpseo_schema_article` und ein eigenes `FAQPage`-Stück erweitern.
 - **R4 Zugangsdaten der Anbieter:** Konstanten in `wp-config.php` (keine Geheimnisse in der Datenbank, keine Einstellungsseite) oder eine Einstellungsseite. Welche Zugänge gibt es schon (Viator-Key, GetYourGuide-Token und Partner-ID, Stay22-AID)?
