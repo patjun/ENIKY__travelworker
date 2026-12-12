@@ -41,14 +41,15 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
 ### M3 Prüfung der manuellen Touren (ergänzt C5)
 
 - Neue Klasse `GygLinkChecker` mit derselben Methode `fetch(string $productCode, string $language): ?TourOffer` wie die Anbieter-Clients (D62). Der tägliche Job `CheckPlaceTours` (C5) nutzt sie für Touren mit `entry = manual` und ruft sie je Tour und Sprache nur auf, wenn die letzte Prüfung (`checked_at_*` bzw. letzter Versuch) **mehr als 7 Tage** zurückliegt. Nachrücken, Push und Meldungen bleiben allein in C5. Kein eigener Command, kein eigener Job.
-- Je Tour ein `GET` auf die Ziel-URL ohne Partner-Parameter: höchstens 5 Weiterleitungen, 5 s Timeout (D63), 2 s Pause zwischen zwei Abrufen, ehrlicher User-Agent („Travelworker link check“). Gelesen werden nur Statuscode und Zieladresse, nicht der Inhalt.
+- **Abruf über DataForSEO (D65, Patrick 12.12.2026):** `GygLinkChecker` ruft je Tour und Sprache DataForSEO On-Page `instant_pages` (Live, ohne JavaScript, ohne eigene Kennung) mit der Ziel-URL ohne Partner-Parameter auf; Zugang über den bestehenden `DataForSeoService` (`DATAFORSEO_API_KEY`). DataForSEO folgt den Weiterleitungen. Gelesen werden Statuscode, Endadresse, Titel und `og:availability`. Timeout 5 s je Anfrage an DataForSEO, 2 s Pause (D63). Ein direkter Abruf von GYG findet nicht statt (Cloudflare-Sperre, siehe M5).
 
 | Ergebnis | Bewertung |
 | --- | --- |
-| 200 und Zieladresse enthält `-t{product_code}` | aktiv |
+| 200, Endadresse enthält `-t{product_code}` und `og:availability` ist `instock` oder fehlt | aktiv |
+| 200 mit `og:availability` ungleich `instock` | weg |
 | 404 oder 410 | weg |
 | Weiterleitung auf eine Seite ohne `-t{product_code}` | weg |
-| 403, 429, 5xx, Timeout, Netzwerkfehler | unbekannt |
+| 403, 429, 5xx, Timeout, Netzwerkfehler, DataForSEO-Fehler (`status_code` ≠ 20000) | unbekannt |
 
 - **Budget (D63):** höchstens 5 fällige manuelle Touren je Lauf, älteste zuerst; 5 s Timeout statt 10 s; letzter Versuch in `check_attempted_at_de/_en`, fällig = letzter Versuch > 7 Tage. So bleibt der Lauf unter 35 s.
 - **Erst nach zwei „weg“ in Folge** gilt die Tour als `unavailable` (neue Spalten `missed_checks_de/_en`, tinyint; „aktiv“ setzt sie auf 0). „Unbekannt“ ändert nichts. Danach gelten Nachrücken, Neuerzeugen, Push und Meldungen wie in C5 (D58).
@@ -71,7 +72,7 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
   - nicht vorhandene Tour t999999999: 301 auf `.com/de-de/…` bzw. direkt → **404**.
   - Bewertungsregeln aus M3 passen (Weiterleitungen folgen, Endstatus und `-t{code}` werten). Wie GYG eine **entfernte** (früher vorhandene) Tour beantwortet, ist weiter offen; beide Regeln (404, Weiterleitung ohne `-t{code}`) bleiben.
   - Der Titel je Sprache steht im Crawl und könnte bei der Eingabe vorgeschlagen werden.
-  - Weg zum Server noch offen (D65): Screaming Frog läuft nur auf Patricks Mac.
+  - Screaming Frog läuft nur auf Patricks Mac; Weg entschieden in D65 (DataForSEO).
 - **Test DataForSEO On-Page „instant_pages“ 12.12.2026** (Standardkennung des DataForSEO-Crawlers, ohne JavaScript, ohne eigene Kennung; Travelworker hat schon `DataForSeoService` und `DATAFORSEO_API_KEY`, `config/services.php:34–37`): Cloudflare lässt durch, läuft serverseitig.
   - lebende Tour: `.de`-Adresse → Weiterleitung gefolgt → 200 auf `.com/de-de/…-t1284996/`, mit Titel, `og:availability = instock`, `og:image`, `product:price:amount`.
   - nicht vorhandene Tour t999999999 → 404 (`resource_type: broken`).
@@ -81,6 +82,7 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
   - Firecrawl v2 `/scrape` mit `proxy: basic` (ausdrücklich, Standard wäre `auto` mit Eskalation auf Enhanced-Proxies): 200 mit Titel / 404. Gehosteter Dienst, neuer Vertrag und Schlüssel.
   - Tavily `/extract` (basic): beide „Failed to fetch url“ — unbrauchbar.
   - ScrapeGraphAI nicht getestet: nutzt dieselbe Playwright-Abrufschicht wie Crawl4AI plus ein LLM, das für eine Statusprüfung nichts beiträgt.
+  - **D65 (Patrick, 12.12.2026): DataForSEO.** Gründe: echte Statuscodes, läuft auf dem Server, Zugang vorhanden, Kosten ≈ $0,25–0,30 je 2.000 Abrufe [estimated, Preisliste $0,000125–0,00015 je Seite]. Ersatz, falls DataForSEO gesperrt wird: Firecrawl v2 mit fest `proxy: basic` (nicht gebaut). Tavily verworfen (kein Statuscode), Crawl4AI verworfen (Python/Chromium auf dem Server).
   - Ausgeschlossen bleiben Modi, die Bot-Schutz gezielt umgehen (Firecrawl `enhanced`/`stealth`/`auto`, Stealth-Plugins, Challenge-Lösen). Modi, die Bot-Schutz gezielt umgehen (Stealth-Proxies, Challenge-Lösen), sind ausgeschlossen.
 
 ## Bestand (geprüft 11.12.2026)
