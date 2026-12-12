@@ -72,6 +72,10 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
   - Bewertungsregeln aus M3 passen (Weiterleitungen folgen, Endstatus und `-t{code}` werten). Wie GYG eine **entfernte** (früher vorhandene) Tour beantwortet, ist weiter offen; beide Regeln (404, Weiterleitung ohne `-t{code}`) bleiben.
   - Der Titel je Sprache steht im Crawl und könnte bei der Eingabe vorgeschlagen werden.
   - Weg zum Server noch offen (D65): Screaming Frog läuft nur auf Patricks Mac.
+- **Test DataForSEO On-Page „instant_pages“ 12.12.2026** (Standardkennung des DataForSEO-Crawlers, ohne JavaScript, ohne eigene Kennung; Travelworker hat schon `DataForSeoService` und `DATAFORSEO_API_KEY`, `config/services.php:34–37`): Cloudflare lässt durch, läuft serverseitig.
+  - lebende Tour: `.de`-Adresse → Weiterleitung gefolgt → 200 auf `.com/de-de/…-t1284996/`, mit Titel, `og:availability = instock`, `og:image`, `product:price:amount`.
+  - nicht vorhandene Tour t999999999 → 404 (`resource_type: broken`).
+- Firecrawl, Tavily oder ein Headless-Browser sind nicht nötig. Modi, die Bot-Schutz gezielt umgehen (Stealth-Proxies, Challenge-Lösen), sind ausgeschlossen.
 
 ## Bestand (geprüft 11.12.2026)
 
