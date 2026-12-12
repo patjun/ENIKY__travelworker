@@ -1,6 +1,6 @@
 # Reisezeit-Seiten, Teil C: Touren
 
-Stand: 11.12.2026, Entwurf vor Plan-Review. Grundlagen: [Spec Teil A](2026-12-09-reisezeit-design.md) (Travelworker, Datenvertrag), [Spec Teil B](2026-12-10-reisezeit-plugin-design.md) (WordPress, D40 und D46).
+Stand: 11.12.2026, Entwurf vor Plan-Review; Änderung „GetYourGuide ohne API“ vom 12.12.2026 (vor Review). Grundlagen: [Spec Teil A](2026-12-09-reisezeit-design.md) (Travelworker, Datenvertrag), [Spec Teil B](2026-12-10-reisezeit-plugin-design.md) (WordPress, D40 und D46).
 
 ## Absicht
 
@@ -13,6 +13,59 @@ Jede Reisezeit-Seite (Übersicht und vier Jahreszeiten, DE und EN) zeigt bis zu 
 - **Umfang:** eine eigene Liste je Saison-Seite (Übersicht, Frühling, Sommer, Herbst, Winter). Die ersten drei verfügbaren Touren werden gezeigt, die übrigen sind Ersatztouren.
 - **Prüfung:** täglich. Fällt eine Tour weg, rückt die nächste nach und das HTML wird neu gepusht. Werden die Ersatztouren knapp, kommt eine Meldung in die Glocke.
 - Aus Teil B gilt weiter: Touren-HTML kommt aus Travelworker (D40). Kampagnen-ID aus Ort-Key und Saison-Slug, die Redaktion kann sie überschreiben (D41). Release gemeinsam mit Teil B (D46). Kein Anbieter-Code und keine Anbieter-Schlüssel in WordPress.
+
+## Änderung 12.12.2026: GetYourGuide ohne API
+
+Patrick (12.12.2026): GetYourGuide gibt uns keinen API-Schlüssel, bis wir uns dafür qualifiziert haben. Der GYG-API-Teil bleibt im Plan und im Code, ist aber ohne `GYG_ACCESS_TOKEN` aus (C1). Bis dahin wählt Patrick GYG-Touren von Hand auf der GYG-Website (Weg 1). Das GYG-Widget und Scraping sind verworfen: Das Widget wählt die Touren selbst, ohne Saisonbezug, und lädt ein fremdes Skript; Scraping verstößt gegen die Nutzungsbedingungen.
+
+Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der Plan unverändert.
+
+### M1 Eingabe in Filament (ändert C3)
+
+- Neue Aktion „GYG-Tour hinzufügen“ je Saison, sichtbar, solange kein `GYG_ACCESS_TOKEN` gesetzt ist. Felder:
+  - Tour-Adresse DE (Pflicht): `https://www.getyourguide.de/…-t{Ziffern}/`. Die Ziffern sind der `product_code`. Andere Hosts, ohne `-t{Ziffern}` oder ohne `https` → Validierungsfehler.
+  - Tour-Adresse EN (optional): `https://www.getyourguide.com/…-t{Ziffern}/`, gleiche Ziffern wie DE, sonst Validierungsfehler.
+  - Titel DE (Pflicht), Titel EN (Pflicht, wenn eine EN-Adresse angegeben ist).
+- Gespeichert wird wie jede Tour in `place_tours` mit `provider = gyg`; `content` je Sprache enthält nur Titel und Ziel-URL (ohne Query). Neue Spalte `entry` (`api` oder `manual`), damit Prüfung und Bearbeiten wissen, woher die Tour kommt. Manuelle Touren lassen sich bearbeiten (Titel, Adressen).
+- Ohne EN-Adresse bleibt `status_en = unknown`: Die Tour erscheint auf der EN-Seite nicht und löst keine Meldung aus.
+- Nach dem Speichern wird die Tour sofort einmal geprüft (M3), wie `fetch` nach dem Hinzufügen in C3.
+- Die GYG-Suche im Dialog „Touren suchen“ bleibt ohne Schlüssel aus, mit Hinweis „GYG-Touren über ‚GYG-Tour hinzufügen‘ eintragen“.
+
+### M2 Link und Karte (ändert C4)
+
+- Die Karte einer manuellen Tour hat nur Titel, Anbieter „GetYourGuide“ und Link. Bild, Bewertung, Dauer und Preis fehlen, die Zeilen entfallen wie schon bei fehlenden Werten (D53).
+- **Linkaufbau an genau einer Stelle** (`TourHtmlRenderer`, wo auch `{et_campaign}` gesetzt wird, D62): Ziel-URL + `partner_id` aus `GYG_PARTNER_ID` + Kampagne `cmp={et_campaign}`. Das genaue Parameterformat belegt Patrick im GYG-Partnerportal (C1). Ohne `GYG_PARTNER_ID` erscheinen keine GYG-Karten (keine Links ohne Provision), mit Hinweis in Filament.
+- **Stay22:** Falls GYG-Links über Stay22 laufen sollen (Format offen, M5), baut eniky-travel diesen Teil, weil die AID dort als `ENIKY_STAY22_AID` liegt (B6, D28). Travelworker setzt dann einen zweiten Platzhalter, eniky-travel ersetzt ihn wie `{et_campaign}`. Ohne Bestätigung des Formats bleibt es beim direkten Partnerlink.
+- Der Vertragstest (D56) bekommt eine manuelle GYG-Karte dazu.
+
+### M3 Prüfung der manuellen Touren (ergänzt C5)
+
+- Neue Klasse `GygLinkChecker` mit derselben Methode `fetch(string $productCode, string $language): ?TourOffer` wie die Anbieter-Clients (D62). Der tägliche Job `CheckPlaceTours` (C5) nutzt sie für Touren mit `entry = manual` und ruft sie je Tour und Sprache nur auf, wenn die letzte Prüfung (`checked_at_*` bzw. letzter Versuch) **mehr als 7 Tage** zurückliegt. Nachrücken, Push und Meldungen bleiben allein in C5. Kein eigener Command, kein eigener Job.
+- Je Tour ein `GET` auf die Ziel-URL ohne Partner-Parameter: höchstens 5 Weiterleitungen, 5 s Timeout (D63), 2 s Pause zwischen zwei Abrufen, ehrlicher User-Agent („Travelworker link check“). Gelesen werden nur Statuscode und Zieladresse, nicht der Inhalt.
+
+| Ergebnis | Bewertung |
+| --- | --- |
+| 200 und Zieladresse enthält `-t{product_code}` | aktiv |
+| 404 oder 410 | weg |
+| Weiterleitung auf eine Seite ohne `-t{product_code}` | weg |
+| 403, 429, 5xx, Timeout, Netzwerkfehler | unbekannt |
+
+- **Budget (D63):** höchstens 5 fällige manuelle Touren je Lauf, älteste zuerst; 5 s Timeout statt 10 s; letzter Versuch in `check_attempted_at_de/_en`, fällig = letzter Versuch > 7 Tage. So bleibt der Lauf unter 35 s.
+- **Erst nach zwei „weg“ in Folge** gilt die Tour als `unavailable` (neue Spalten `missed_checks_de/_en`, tinyint; „aktiv“ setzt sie auf 0). „Unbekannt“ ändert nichts. Danach gelten Nachrücken, Neuerzeugen, Push und Meldungen wie in C5 (D58).
+- Filament: Spalte „zuletzt geprüft“, „weg seit“ und Aktion „Link jetzt prüfen“ je Tour.
+- **Wenn GYG die Abrufe sperrt:** Ist bei einem Ort jede manuelle Tour seit 4 Wochen nur „unbekannt“, kommt einmal im Monat eine Meldung in die Glocke: „GYG-Links bitte von Hand prüfen“ mit Link zum Relation Manager.
+- Grenze: Die Prüfung erkennt nur, ob es die Tour gibt, nicht, ob sie in der Saison buchbar ist.
+
+### M4 Testabruf (ändert C1)
+
+- Viator wie geplant mit API-Schlüssel.
+- GYG ohne API: Linkprüfung an einer lebenden und an einer bekannten entfernten Tour. Klärt, wie GYG eine entfernte Tour beantwortet (404 oder Weiterleitung), ob Abrufe gesperrt werden, und ob DE-/EN-Adresse dieselben Ziffern tragen. Antworten werden für `Http::fake` aufgezeichnet.
+
+### M5 Offen bei Patrick
+
+- GYG-Partner-ID aus dem Affiliate-Programm vorhanden? (`GYG_PARTNER_ID` in `.env`)
+- Linkformat mit Partner-ID und Kampagne laut GYG-Partnerportal.
+- Ob und in welchem Format GYG-Links über Stay22 laufen sollen (Stay22-Dashboard).
 
 ## Bestand (geprüft 11.12.2026)
 
@@ -646,17 +699,126 @@ Unresolved decisions that may bite you later:
 - Parallelization: 3 lanes, 2 parallel / 1 sequential
 - Lake Score: 0/0 → N/A (keine Completeness-Bewertungen)
 
+## Plan-Review Änderung „GetYourGuide ohne API“ (gstack /plan-eng-review, 12.12.2026)
+
+Target: Abschnitt „Änderung 12.12.2026: GetYourGuide ohne API“ (M1–M5) gegen den reviewten Teil C. Prerequisite-Angebot (/office-hours) in dieser Session schon gemacht, nicht wiederholt.
+
+### Scope-Eintrag (Änderung)
+
+Scope record: feature answers: keine Kürzungen vorgeschlagen (Weg 1 laut Patrick 12.12.2026); structure: Smaller arrangement (D62, Antwort 12.12.2026); accepted scope: M1–M5 mit einer neuen Klasse `GygLinkChecker`, genutzt vom C5-Job `CheckPlaceTours` mit 7-Tage-Abstand, Partner-Parameter im `TourHtmlRenderer`; kein `GygLinkBuilder`, kein Command `tours:check-links`, kein Job `CheckManualTourLinks`; pending remedies: R13.
+
+Scope Challenge: scope accepted as-is (kleinere Anordnung bei gleichem Umfang).
+
+Faktische Klarstellung ohne Verhaltensänderung: `GygLinkChecker` braucht die gespeicherte Ziel-URL der Sprache, nicht nur den Code; Signatur `check(string $url, string $productCode): LinkCheckResult` (`active`, `gone`, `unknown`). Die Zwei-Treffer-Regel (`missed_checks_*`) wertet der Job aus, nur für `entry = manual`.
+
+### R13: Zeitbudget der Linkprüfung im 85-s-Job
+Finding: P1, CRITICAL (Performance), confidence 8/10, Spec M3 (10 s Timeout, 2 s Pause je Abruf) gegen C5 „`CheckPlaceTours` (`tries = 1`, `timeout = 85`, O1)“; Reviewer Claude
+Plan baseline: M3 vom 12.12.2026 (Entwurf, nicht freigegeben): je fällige Tour ein Abruf, 10 s Timeout, 2 s Pause, ohne Obergrenze je Lauf; „letzter Versuch“ ohne eigene Spalte
+Runtime evidence: kein Code. Rechnung [estimated]: 5 Saisons × bis zu 5 Touren = 25 manuelle Touren je Ort und Sprache, alle am selben Tag eingetragen und damit am selben Tag fällig; schlimmster Fall 25 × (10 s + 2 s) = 300 s > 85 s. Bricht der Job ab, fehlen Neuerzeugen und Push (laufen am Ende des Jobs). Ohne Spalte für den letzten Versuch würde eine gesperrte Tour täglich neu abgerufen.
+Comparison grid:
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R13 Budget je Lauf | unbegrenzt, 10 s Timeout | höchstens 5 fällige Touren je Lauf (älteste zuerst), 5 s Timeout, 2 s Pause → ≤ 35 s; neue Spalten `check_attempted_at_de/_en` | ein eigener Queue-Job je Tour (`CheckManualTourLink`), danach Neuerzeugen/Push über den bestehenden `PushPlaceToWordPress` | unverändert |
+| Wöchentlicher Takt | > 7 Tage | bleibt (25 Touren in 5 Tagen) | bleibt | bleibt |
+| D62 Anordnung | eine Klasse, C5-Job | bleibt | +1 Job-Klasse | bleibt |
+Question D63:
+D63 — Zeitbudget der GYG-Linkprüfung (Spec Teil C, M3 gegen C5)
+
+ELI10: Der Prüf-Job darf höchstens 85 Sekunden laufen. Trägst du für einen Ort 25 GYG-Touren an einem Tag ein, sind alle in derselben Woche fällig. Hängt GYG, kann ein Abruf 10 Sekunden plus 2 Sekunden Pause dauern, zusammen bis zu 300 Sekunden. Der Job bricht dann ab, bevor er das HTML neu baut und pusht. Außerdem merkt sich der Plan nicht, wann zuletzt versucht wurde; eine gesperrte Tour würde jeden Tag neu abgerufen.
+
+Stakes: Ohne Grenze fällt bei vielen Touren oder einem langsamen GYG die ganze tägliche Prüfung des Orts aus, auch für Viator.
+
+Recommendation: A) Obergrenze je Lauf, weil sie in den bestehenden Job passt (D62), den Abbruch sicher verhindert und der Wochentakt trotzdem hält.
+
+Pros / cons:
+A) ✅ ≤ 35 s je Lauf, kein neuer Job, letzter Versuch gespeichert ❌ Bei sehr vielen Touren dauert ein voller Durchgang bis zu 5 Tage
+B) ✅ Keine Obergrenze nötig, jede Tour einzeln ❌ Neue Job-Klasse gegen D62, mehr Jobs in der Queue, Push-Bündelung über ShouldBeUnique nötig
+C) ✅ Nichts zu tun ❌ Abbruch und fehlender Push möglich, tägliche Abrufe bei Sperre
+
+Net: A löst beides mit zwei Spalten und einer Schleifengrenze.
+Header: D63 Budget
+Options:
+A) Obergrenze je Lauf (recommended)
+Höchstens 5 fällige manuelle Touren je Job-Lauf, älteste zuerst; 5 s Timeout, 2 s Pause (≤ 35 s); neue Spalten check_attempted_at_de/_en, fällig = letzter Versuch > 7 Tage. Mensch ~1 h / CC ~5 min. Test: 6 fällige Touren → 5 geprüft, 1 bleibt fällig.
+B) Job je Tour
+Eigener Queue-Job CheckManualTourLink je Tour und Sprache; danach PushPlaceToWordPress (ShouldBeUnique bündelt). Neue Klasse entgegen D62. Mensch ~3 h / CC ~15 min.
+C) So lassen
+Keine Grenze, 10 s Timeout, keine Versuchsspalte. Risiko: Jobabbruch ohne Push, tägliche Abrufe bei Sperre.
+
+State: approved
+Actual answer: A) Obergrenze je Lauf (Patrick, 12.12.2026)
+Accepted scope: Höchstens 5 fällige manuelle Touren je Lauf von `CheckPlaceTours`, älteste zuerst; 5 s Timeout, 2 s Pause (≤ 35 s); neue Spalten `check_attempted_at_de/_en`; fällig = letzter Versuch > 7 Tage; Test „6 fällige → 5 geprüft, 1 bleibt fällig“. Spec M3 angepasst.
+History: —
+
+### Abschnitte (Änderung)
+
+**1. Architektur:** Boundary bleibt: Travelworker prüft und erzeugt HTML, WordPress fragt GYG nie (D40). Neue Grenze nur `GygLinkChecker` (Two shapes: D62, A = drei Klassen mit eigenem Job, B = eine Klasse im C5-Job; gewählt B, weil Nachrücken/Push/Meldung einen Besitzer behalten). Red Flags: keine; Linkaufbau nur im `TourHtmlRenderer` (kein Hand-synced list). Sicherheit: nur von Patrick in Filament eingetragene Adressen, Host-Prüfung `getyourguide.de`/`.com` und `https` bei der Eingabe; der Checker liest nur Status und Zieladresse, Weiterleitungen max. 5. Keine Geheimnisse außer `GYG_PARTNER_ID` in `.env`.
+Findings: keine weiteren.
+
+**2. Code-Qualität:**
+- [INFORMATIONAL] (confidence: 7/10) Spec C2 Unique (`place_id`, `season`, `provider`, `product_code`) — eine manuell eingetragene Tour, die schon aus der API-Suche gewählt ist, verletzt den Index. M1 braucht eine Validierungsmeldung statt Datenbankfehler. Disposition: als notwendige Prüfung von M1 übernommen (keine neue Entscheidung), Test unten.
+- [INFORMATIONAL] (confidence: 7/10) Spec M1 Titel EN „Pflicht, wenn EN-Adresse“ — ohne EN-Titel und mit EN-Adresse wäre die Karte leer. Bereits so geplant; Test unten.
+
+**3. Tests (geplant, Value-Cards im Testplan):**
+```
+GygLinkChecker::check
+  ├── 200, Ziel enthält -t{code}            → active
+  ├── 404 / 410                             → gone
+  ├── Weiterleitung ohne -t{code}           → gone
+  ├── 403 / 429 / 5xx / Timeout             → unknown
+CheckPlaceTours (manuell)
+  ├── nicht fällig (< 7 Tage)               → kein Abruf
+  ├── 6 fällig                              → 5 geprüft, älteste zuerst (D63)
+  ├── 1× gone                               → bleibt active, missed=1
+  ├── 2× gone                               → unavailable, Nachrücken, Push
+  ├── active nach 1× gone                   → missed=0
+  └── 4 Wochen nur unknown                  → 1 Monatsmeldung
+Filament „GYG-Tour hinzufügen“
+  ├── fremder Host / ohne -t / http         → Validierungsfehler
+  ├── EN-Ziffern ≠ DE-Ziffern               → Validierungsfehler
+  ├── Tour schon gewählt                    → Validierungsfehler (Unique)
+  └── ohne EN-Adresse                       → status_en unknown, nicht gezeigt, keine Meldung
+TourHtmlRenderer
+  ├── manuelle Karte ohne Bild/Preis/Bewertung (Vertragsdatei D56)
+  ├── partner_id + cmp={et_campaign} angehängt
+  └── ohne GYG_PARTNER_ID                   → keine GYG-Karte
+```
+Alle mit `Http::fake` gegen die Aufzeichnungen aus M4. Lücken: keine nach Plan.
+
+**4. Performance:** R13/D63 (Budget ≤ 35 s je Lauf). Sonst: keine.
+
+### Outside Voice (Änderung)
+
+Übersprungen: kleine Änderung an einem schon mit Outside Voice reviewten Plan; Codex nicht installiert. Coverage: none.
+
+### Review-Ergebnis Änderung
+
+- **NOT in scope:** GYG-Widget, Scraping, Buchbarkeit je Saison (nur über API), Bilder und Preise für manuelle Touren.
+- **What already exists:** C5-Job, Meldelogik (D58), `{et_campaign}` im Renderer, Status je Sprache (D50), Stay22-AID in eniky-travel (B6).
+- **Failure modes:** GYG sperrt Abrufe → alles unknown, nichts ändert sich, Monatsmeldung (getestet); GYG langsam → Budget D63; Tour entfernt mit Weiterleitung → gone nach zwei Läufen; `GYG_PARTNER_ID` fehlt → keine GYG-Karten, Hinweis.
+- **Reality:**
+  - REALITY: premise-table pass GYG-Felder am Ort vorhanden, kein Tour-Code auf origin/main database/migrations/2026_12_09_193533_create_places_table.php:27
+  - REALITY: already-done pass keine Tour-Commits auf origin/main seit 11.12. app/Services/PlacePayloadBuilder.php:1
+  - REALITY: surface-check pass keine bestehenden Commands/Routen betroffen; `tours:check` bleibt geplant docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md:43
+  - REALITY: binding-decisions pass D40, D50, D58 eingehalten; A7 (gyg_radius_km) für manuelle Touren irrelevant docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md:43
+  - REALITY: numbers pass 300 s und 35 s [estimated] aus Spec-Werten docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md:43
+  - REALITY: deferred-asks pass kein Issue verlinkt docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md:5
+  - REALITY: pr-count pass ein PR je Repo wie bisher docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md:1
+- **Approval readiness:** keine offene Entscheidung zur Änderung. Offen bleiben nur M5 (Partner-ID, Linkformat, Stay22) bei Patrick und R10 aus dem Hauptreview.
+- **Implementation Tasks:** C1 um M4 (GYG-Linkprobe) erweitert; C2 um `entry`, `missed_checks_*`, `check_attempted_at_*`; C3 um M1; C4 um M2; C5 um M3/D63. Keine neuen Tasks.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|
 | CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
 | Outside Review | Claude-Subagent (native fallback, Codex nicht installiert) via `/plan-eng-review` | Independent 2nd opinion | 3 | issues_found | 11 findings (Teil C): 8 als Pflichtarbeit übernommen, 3 entschieden (D58, D59 Untersuchung, D60) |
-| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 3 | ISSUES OPEN | 10 issues, 0 critical gaps |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 4 | ISSUES OPEN | 10 issues, 0 critical gaps; Änderung GYG ohne API 12.12.: 3 issues (R13 CRITICAL → D63 behoben), D62 kleinere Anordnung |
 | Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
 
 - **OUTSIDE COVERAGE:** Codex nicht installiert; native Fallback (Claude-Plan-Agent) im 5-Minuten-Limit abgeschlossen (115 s), Phase plan-review, 11 Funde. Zählt nicht als externe Abdeckung.
+- **Änderung 12.12.2026 (GYG ohne API):** D62 Smaller arrangement, D63 Budget je Lauf; Outside Voice übersprungen; offen bei Patrick: M5.
 - **VERDICT:** keine Review CLEAR; eng review required (Status issues_open, 1 offene Entscheidung).
 
 **UNRESOLVED DECISIONS:**
