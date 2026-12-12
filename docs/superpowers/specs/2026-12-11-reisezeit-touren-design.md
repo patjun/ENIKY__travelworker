@@ -105,6 +105,62 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
 - Zugangsdaten nur in `.env`, gelesen über `config/services.php`: `VIATOR_API_KEY`, `GYG_ACCESS_TOKEN`, `GYG_PARTNER_ID`. Fehlt ein Schlüssel, ist der Anbieter in Suche und Prüfung aus. Die anderen Funktionen laufen weiter.
 - **Erster Schritt:** Testabruf Korfu mit beiden Zugängen (wie T3 in Teil A). Er klärt Endpunkte, Status-Werte, Affiliate-Parameter der URLs, Bildformate und Bild-Domains, Rate-Limits, die Preisquelle je Anbieter (O3), Datumsfilter der Suche (D54) und ob die APIs bei fehlender Übersetzung in eine andere Sprache ausweichen (O8; dann gilt die Tour in dieser Sprache als `unavailable`). Ob Bilder kopiert werden dürfen, prüft Patrick in den Partnerbedingungen (O11). Danach werden die Clients gegen aufgezeichnete Antworten (`Http::fake`) gebaut.
 
+### C1 Ergebnis Testabruf (12.12.2026)
+
+Viator mit dem vorhandenen Schlüssel gegen die **Sandbox** `https://api.sandbox.viator.com/partner` (Produktion antwortet 401), Header `exp-api-key`, `Accept: application/json;version=2.0`, `Accept-Language: de-DE` bzw. `en-US`; Korfu = Ziel `4279`. GYG über DataForSEO `POST /v3/on_page/instant_pages` (`enable_javascript: false`). Doku: [Viator Partner API v2](https://docs.viator.com/partner-api/technical/) (eingebettete OpenAPI-Spezifikation). Aufzeichnungen (Partner-IDs und Tracking-IDs ersetzt, gekürzt) in `tests/fixtures/tours/`.
+
+**V1 Suche (D54).** `POST /products/search`, Body `{"filtering":{"destination":"4279","tags":[…],"startDate":"YYYY-MM-DD","endDate":"YYYY-MM-DD"},"sorting":{…},"currency":"EUR","pagination":{"start":1,"count":50}}`.
+- Ohne Filter 560 Treffer; `tags: [21972]` → 46 (Tags sind UND-verknüpft, Unter-Tags zählen mit). `count` höchstens 50 (51 wird still auf 50 gekürzt). Die Suche liefert nur aktive Produkte (Doku).
+- Datumsfilter laut Doku: „nur Produkte, die im Zeitraum verfügbar sind“; `startDate` nicht in der Vergangenheit, `endDate` höchstens ein Jahr ab heute. Beobachtet: Winter 01.01.–28.02.2027 → 367 statt 560 Treffer, die Tour 245539P11 (Saison laut `/availability/schedules` ab 31.03.2027) fehlt. **Der Filter wirkt, D54 gilt für Viator.** Aber: 13 von 14 Suchen mit Datum brachen in der Sandbox nach 40 s mit 500 ab (`x-envoy-upstream-service-time: 40022`); auch ungefilterte Suchen scheiterten beim ersten Aufruf mehrmals so und liefen beim zweiten in 1–6 s.
+- Sortierung: `DEFAULT` („featured“, laut Doku von Viators Provision beeinflusst, ohne `order`), `PRICE` (`ASCENDING`/`DESCENDING`), `TRAVELER_RATING` (nur `DESCENDING`), `ITINERARY_DURATION`, `DATE_ADDED`; unbekannter Wert → 400.
+- **Folge C3:** Suchdialog mit `TRAVELER_RATING`/`DESCENDING`, 50 Treffer; Saisonzeitraum nur bis heute + 365 Tage. Fehler oder Timeout der Suche mit Datum zeigt den Hinweis „Suche mit Saisonfilter fehlgeschlagen“ und den Knopf „ohne Saisonfilter suchen“. Timeout der Suche 45 s, solange nur die Sandbox belegt ist; nach dem Produktionsschlüssel neu messen.
+
+**V2 Status einer Tour (C5).** `GET /products/{code}` (Basic-Zugang ✅). Aktiv: 200, `status: "ACTIVE"`, dazu `language` (`de`/`en`). Unbekannter Code: 404 `{"code":"NOT_FOUND","message":"Product not found"}`. Ungültiges Format (`XYZ`): 400 `BAD_REQUEST`. Inaktiv laut Doku: 200 mit `status: "INACTIVE"`, „remainder of object will be empty“ (in der Sandbox nicht beobachtet; Testfall von Hand nach Doku). Sammel-Endpunkte `/products/bulk`, `/products/modified-since`, `/availability/schedules/bulk` → 403 „Endpoint access denied“ (Basic-Zugang, laut Zugriffstabelle der Doku ebenso).
+- **Folge C5:** je Tour und Sprache ein Aufruf. `ACTIVE` → aktiv; `INACTIVE` oder 404 → `unavailable`; 400, 401, 403, 429, 5xx, Timeout → nichts ändern (wie Netzwerkfehler).
+
+**V3 Sprache (O8).** Viator weicht nicht auf Englisch aus, sondern übersetzt maschinell: Von 100 DE-Treffern sind 98 `translationInfo.translationSource = "MACHINE"` (meist `translationAttribution: "GOOGLE"`), 2 `MANUAL`; EN ist `ORIGINAL`. Titel DE z. B. „Korfu-Stadt: Dunkle Mythen und Legenden-Tour“, EN „Corfu Town: Dark Myths and Legends Tour“. Mit `filtering.includeAutomaticTranslations: false` bleiben in DE nur **13 von 560** (9 `MANUAL`, 4 `ORIGINAL`). Nicht unterstützte Sprache (`el-GR`, `pl-PL`) → 400 „Invalid value for header: Accept-Language“. Eine Tour ohne DE-Inhalt wurde nicht gefunden.
+- **Folge C1/C5:** Regel O8 bleibt als Schutz: `language` der Antwort ≠ angefragte Sprache → `unavailable` in dieser Sprache. Ob maschinell übersetzte DE-Touren erlaubt sind, entscheidet Patrick (offen, siehe unten); bis dahin zeigt der Suchdialog die Quelle („maschinell übersetzt“) je Treffer an.
+
+**V4 Preis (O3, D53).** Suche: `pricing.summary.fromPrice` in der angefragten Währung (`pricing.currency`; EUR 40.00, USD 44.75 für dieselbe Tour). Laut Doku „lowest per-person retail price … for a group of at least two“, bis 384 Tage voraus, im Zeitraum des Datumsfilters nicht garantiert. `GET /products/{code}` hat **keinen Preis**. `GET /availability/schedules/{code}` (Basic ✅) liefert `summary.fromPrice` und `currency` (ohne Währungsparameter; hier EUR) sowie die Saisons je Option.
+- **Folge C1:** `fetch()` = `/products/{code}` je Sprache + einmal je Tour `/availability/schedules/{code}` für den Preis. `currency` ≠ EUR → kein Preis (D53, Zeile entfällt). Werte haben Cent (z. B. 44.75); Rundung auf ganze Euro nach D53 im Renderer.
+
+**V5 Bilder (C4, O11).** `images[]` mit `imageSource` (`SUPPLIER_PROVIDED`), `isCover`, `variants[]` je `{height,width,url}` in 10 Größen von 75×75 bis 720×480 (u. a. 674×446, 540×360, 480×320), JPEG. **Einziger Bild-Host** in 1.690 geprüften URLs (100 Suchtreffer + Produktdetails): `hare-media-cdn.tripadvisor.com`. Produktdetails haben bis zu 19 Bilder, die Suche eines.
+- **Folge C4/C7:** Bild = Variante 720×480 des Bilds mit `isCover`, sonst die größte. Erlaubte Bild-Domain Viator: `hare-media-cdn.tripadvisor.com` (Konstante im Client und im AM, Vertragsdatei D56). Manuelle GYG-Karten bleiben ohne Bild (M2); ein `og:image` läge auf `cdn.getyourguide.com`.
+- O11: In der API-Doku und auf den Partnerseiten steht keine Lizenzregel für das Kopieren von Produktbildern durch Affiliates. Die [Zertifizierungsseite](https://partnerresources.viator.com/travel-commerce/certification/) (für Merchant- und Full-+-Booking-Partner) setzt lokal gespeicherte Fotos voraus („photos … are cached and refreshed periodically“). **Patrick entscheidet** anhand der Affiliate-Bedingungen im Viator-Partnerkonto.
+
+**V6 Ziel-URL und Kampagne (C4, D41).** `productUrl` in der Sandbox: `https://shop.live.rc.viator.com/de-DE/tours/Corfu/…/d4279-245539P11?mcid=…&pid=P…&medium=api&api_version=2.0` (DE mit Pfad `/de-DE/`, EN ohne). Doku: „You must use the full URL and not modify it in any way“. Kampagne über den Query-Parameter `campaign-value` (≤ 200 Zeichen, Sonderzeichen URL-kodiert) an Suche und `/products/{code}`: `campaign-value=korfu-sommer` → `…&campaign=korfu-sommer&…`; `campaign-value={et_campaign}` → `…&campaign=%7Bet_campaign%7D&…`.
+- **Folge C4:** Viator-Abrufe immer mit `campaign-value={et_campaign}`. Die URL wird unverändert gespeichert; `TourHtmlRenderer` setzt an der einen Stelle (D62) `%7Bet_campaign%7D` → `{et_campaign}`, damit eniky-travel einen Platzhalter für beide Anbieter ersetzt (URL-kodiert). Host-Prüfung: Produktion `www.viator.com`, Sandbox `shop.live.rc.viator.com` nur in Tests.
+
+**V7 Rate-Limits.** Header `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (rollendes 10-s-Fenster je Partnerkonto und Endpunkt): Suche 289, `/products/{code}` und `/availability/schedules/{code}` je 150 je 10 s. 429 mit `Retry-After` (Endpunkt) oder ohne `RateLimit-*` (Gesamtgrenze je IP, Backoff). Antwortzeiten außerhalb der Ausfälle: Produkt 0,4–0,7 s, Zeitplan 1,9 s, Suche 0,5–8 s.
+- **Folge C5:** Grenzen sind für den nächtlichen Lauf kein Engpass; Retry nur bei 429/5xx wie geplant, bei 429 `Retry-After` beachten.
+
+**V8 Produktionszugang.** Basic-Zugang gibt es laut [Affiliate-Seite](https://partnerresources.viator.com/travel-commerce/affiliate/) sofort mit dem Affiliate-Konto; der Schlüssel entsteht unter „Tools → Affiliate API → Start your development“ nach E-Mail-Bestätigung, und laut [Golden Path](https://partnerresources.viator.com/travel-commerce/affiliate/basic-access/golden-path/) geht man „live using the same API key“. Eine Zertifizierung beschreibt Viator nur für Merchant- und Full-+-Booking-Partner. Unser Schlüssel gilt aber nur in der Sandbox (Produktion 401). Klärung im Partnerkonto bzw. bei `affiliateapi@tripadvisor.com`.
+
+**G1 GYG über DataForSEO (D65, M3).** Je Abruf $0,00015. DataForSEO folgt Weiterleitungen still: `items[0].url` ist die Endadresse, `location` null, `checks.is_redirect` false. Achtung: Die Hülle ist auch bei einer GYG-404 `status_code: 20000`; maßgeblich ist `tasks[0].result[0].items[0].status_code`.
+
+| Abruf | Status | Endadresse | Titel / `og:availability` | Zeit gesamt |
+| --- | --- | --- | --- | --- |
+| `.de/…-t1284996/` | 200 | `.com/de-de/…-t1284996/` | „Berlin: Spree-Bootstour im Stadtzentrum mit Guide vor Ort DE/EN – 2026 …“ / `instock` | 0,9–1,4 s |
+| `.com/…-t1284996/` (falscher EN-Slug) | 200 | `.com/…/berlin-boat-tour-spree-river-cruise-with-views-of-landmarks-t1284996/` | „Berlin: City Center Spree Cruise with Live Guide DE/EN …“ / `instock` | 0,8–1,1 s |
+| `.de/…-t999999999/` | 404 | `.com/de-de/…-t999999999/` | – | 1,0 s |
+| `.com/berlin-l17/tour-t500/` (auch `-t501`, `-t502`, `-t510`, `-t20000`; `.de` ebenso) | **410** | unverändert | – | 0,2–0,6 s |
+| `.com/berlin-l17/tour-t100/` (auch `-t1000`, `-t100000`) | 404 | unverändert | – | 0,2–0,3 s |
+| `.com/berlin-l17/tour-t600/` (falscher Ort und Slug) | 200 | `.com/lisbon-l42/best-of-lisbon-walking-tour-…-t600/` | Lissabon-Tour | 1,2 s |
+
+- **Entfernte Tour:** GYG antwortet für einige alte Nummern mit **410 Gone**, für andere mit 404. 410 deutet auf früher vergebene, entfernte Touren; belegt ist das nicht (Wayback Machine war offline, eine sicher entfernte Tour mit bekannter Adresse wurde nicht gefunden). Eine Weiterleitung auf eine Seite ohne `-t{code}` wurde nicht beobachtet.
+- GYG leitet anhand der Ziffern weiter, Slug und Ort sind egal; DE- und EN-Adresse tragen dieselben Ziffern. Gesperrt wurde kein Abruf (24 Abrufe).
+- Latenz aller Abrufe 0,2–1,4 s → **5 s Timeout (D63) passt**.
+- **Folge M3:** Regeln bleiben; 404 **und 410** → „weg“. Der Vergleich `-t{product_code}` gilt für die Endadresse `items[0].url`.
+
+**Aufzeichnungen** (`tests/fixtures/tours/`): `viator-search-korfu-de.json` (u. a. Tour ohne `reviews`, feste und variable Dauer), `viator-search-korfu-en.json`, `viator-search-korfu-de-no-machine-translation.json`, `viator-search-korfu-winter.json`, `viator-product-active-de.json`, `viator-product-active-en.json`, `viator-product-unknown.json` (404), `viator-product-invalid-code.json` (400), `viator-schedule-active.json`, `viator-error-500.json`, `dataforseo-gyg-live-de.json`, `dataforseo-gyg-live-en.json`, `dataforseo-gyg-404.json`, `dataforseo-gyg-410.json`. Partner-IDs stehen als `pid=P00000000&mcid=00000`.
+
+**Abbildung auf `TourOffer` (Viator):** Code `productCode`; Titel `title`; Bild siehe V5; Bewertung `reviews.combinedAverageRating`, Anzahl `reviews.totalReviews` (Feld kann fehlen → null); Preis/Währung siehe V4; Dauer `duration` (Suche) bzw. `itinerary.duration` (Produkt) mit `fixedDurationInMinutes` oder `variableDurationFromMinutes`/`variableDurationToMinutes`; Ziel-URL `productUrl`; Status siehe V2; Sprache `language`.
+
+**Offen bei Patrick:**
+1. Produktionsschlüssel Viator besorgen (V8). Bis dahin laufen Client und Tests nur gegen die Aufzeichnungen.
+2. Bildkopien (O11, V5): Affiliate-Bedingungen im Viator-Konto prüfen; ohne Erlaubnis gilt D51 C (Karten ohne Bild).
+3. Maschinell übersetzte DE-Touren zulassen (V3)? Ohne sie bleiben auf Korfu 13 deutsche Viator-Touren.
+
 ## C2 Travelworker: Daten
 
 Neue Tabelle `place_tours`:
