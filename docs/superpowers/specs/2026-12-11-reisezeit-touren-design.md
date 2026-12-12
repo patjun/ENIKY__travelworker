@@ -34,8 +34,8 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
 ### M2 Link und Karte (ändert C4)
 
 - Die Karte einer manuellen Tour hat nur Titel, Anbieter „GetYourGuide“ und Link. Bild, Bewertung, Dauer und Preis fehlen, die Zeilen entfallen wie schon bei fehlenden Werten (D53).
-- **Linkaufbau an genau einer Stelle** (`TourHtmlRenderer`, wo auch `{et_campaign}` gesetzt wird, D62): Ziel-URL + `partner_id` aus `GYG_PARTNER_ID` + Kampagne `cmp={et_campaign}`. Das genaue Parameterformat belegt Patrick im GYG-Partnerportal (C1). Ohne `GYG_PARTNER_ID` erscheinen keine GYG-Karten (keine Links ohne Provision), mit Hinweis in Filament.
-- **Stay22:** Falls GYG-Links über Stay22 laufen sollen (Format offen, M5), baut eniky-travel diesen Teil, weil die AID dort als `ENIKY_STAY22_AID` liegt (B6, D28). Travelworker setzt dann einen zweiten Platzhalter, eniky-travel ersetzt ihn wie `{et_campaign}`. Ohne Bestätigung des Formats bleibt es beim direkten Partnerlink.
+- **Linkaufbau an genau einer Stelle** (`TourHtmlRenderer`, wo auch `{et_campaign}` gesetzt wird, D62): Ziel-URL + `?partner_id={GYG_PARTNER_ID}&utm_medium=online_publisher` (Format aus Patricks Partnerlink, 12.12.2026) + Kampagne `&cmp={et_campaign}`. Ob `cmp` im GYG-Partnerbericht erscheint, prüft Patrick nach den ersten Klicks. Ohne `GYG_PARTNER_ID` erscheinen keine GYG-Karten (keine Links ohne Provision), mit Hinweis in Filament.
+- **Stay22:** Start ohne Stay22 (Patrick, 12.12.2026): direkter GYG-Partnerlink. Kommt Stay22 später, setzt eniky-travel diesen Teil, weil die AID dort liegt (B6, D28).
 - Der Vertragstest (D56) bekommt eine manuelle GYG-Karte dazu.
 
 ### M3 Prüfung der manuellen Touren (ergänzt C5)
@@ -63,9 +63,9 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
 
 ### M5 Offen bei Patrick
 
-- GYG-Partner-ID aus dem Affiliate-Programm vorhanden? (`GYG_PARTNER_ID` in `.env`)
-- Linkformat mit Partner-ID und Kampagne laut GYG-Partnerportal.
-- Ob und in welchem Format GYG-Links über Stay22 laufen sollen (Stay22-Dashboard).
+- Erledigt 12.12.2026: Partner-ID vorhanden (lokal in `.env`), Linkformat siehe M2, Start ohne Stay22.
+- **Befund 12.12.2026 (Linkprobe):** getyourguide.de und .com antworten automatischen Abrufen mit 403 von Cloudflare, für lebende und für nicht vorhandene Touren gleich. Die automatische Prüfung aus M3 kann so nie „aktiv“ oder „weg“ erkennen.
+- **D64 (Patrick, 12.12.2026): Automatik + Durchsicht.** M3 bleibt, dazu kommt die monatliche Durchsicht von Hand (Glocke, Liste aller GYG-Touren, Knöpfe „noch da“ / „weg“; „weg“ löst Nachrücken und Push aus). Der Abrufweg wird noch gesucht: Patrick möchte Screaming Frog (MCP) testen. Grenze: Nur mit ehrlicher Kennung, ohne Umgehen der Cloudflare-Sperre (kein Tarnen als Browser, kein Lösen von Challenges). Läuft der Abruf nur auf Patricks Mac (Screaming Frog), meldet er die Ergebnisse an Travelworker; der Server-Job aus M3 bleibt dann aus. Entscheidung über den Weg nach dem Test.
 
 ## Bestand (geprüft 11.12.2026)
 
