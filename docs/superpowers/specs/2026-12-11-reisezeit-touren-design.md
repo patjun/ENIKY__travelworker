@@ -75,6 +75,7 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
 - **Test DataForSEO On-Page „instant_pages“ 12.12.2026** (Standardkennung des DataForSEO-Crawlers, ohne JavaScript, ohne eigene Kennung; Travelworker hat schon `DataForSeoService` und `DATAFORSEO_API_KEY`, `config/services.php:34–37`): Cloudflare lässt durch, läuft serverseitig.
   - lebende Tour: `.de`-Adresse → Weiterleitung gefolgt → 200 auf `.com/de-de/…-t1284996/`, mit Titel, `og:availability = instock`, `og:image`, `product:price:amount`.
   - nicht vorhandene Tour t999999999 → 404 (`resource_type: broken`).
+- **Test Headless-Chrome 12.12.2026** (Chrome `--headless=new`, Standardkennung): Cloudflare-Challenge-Seite „GetYourGuide – Error“ für lebende und nicht vorhandene Tour gleich. Ein Headless-Browser käme nur mit Tarnung oder Challenge-Lösen durch.
 - Firecrawl, Tavily oder ein Headless-Browser sind nicht nötig. Modi, die Bot-Schutz gezielt umgehen (Stealth-Proxies, Challenge-Lösen), sind ausgeschlossen.
 
 ## Bestand (geprüft 11.12.2026)
