@@ -66,6 +66,12 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
 - Erledigt 12.12.2026: Partner-ID vorhanden (lokal in `.env`), Linkformat siehe M2, Start ohne Stay22.
 - **Befund 12.12.2026 (Linkprobe):** getyourguide.de und .com antworten automatischen Abrufen mit 403 von Cloudflare, für lebende und für nicht vorhandene Touren gleich. Die automatische Prüfung aus M3 kann so nie „aktiv“ oder „weg“ erkennen.
 - **D64 (Patrick, 12.12.2026): Automatik + Durchsicht.** M3 bleibt, dazu kommt die monatliche Durchsicht von Hand (Glocke, Liste aller GYG-Touren, Knöpfe „noch da“ / „weg“; „weg“ löst Nachrücken und Push aus). Der Abrufweg wird noch gesucht: Patrick möchte Screaming Frog (MCP) testen. Grenze: Nur mit ehrlicher Kennung, ohne Umgehen der Cloudflare-Sperre (kein Tarnen als Browser, kein Lösen von Challenges). Läuft der Abruf nur auf Patricks Mac (Screaming Frog), meldet er die Ergebnisse an Travelworker; der Server-Job aus M3 bleibt dann aus. Entscheidung über den Weg nach dem Test.
+- **Test Screaming Frog 12.12.2026** (Listenmodus, Standardkennung „Screaming Frog SEO Spider/25.1“, robots.txt beachtet, keine Änderung der Kennung): Cloudflare lässt durch.
+  - lebende Tour t1284996: `getyourguide.de/…-t1284996/` → 301 → `getyourguide.com/de-de/…-t1284996/` → 200, Titel „Berlin: Spree-Bootstour im Stadtzentrum mit Guide vor Ort …“; `.com` mit deutschem Slug → 301 auf englischen Slug → 200, englischer Titel.
+  - nicht vorhandene Tour t999999999: 301 auf `.com/de-de/…` bzw. direkt → **404**.
+  - Bewertungsregeln aus M3 passen (Weiterleitungen folgen, Endstatus und `-t{code}` werten). Wie GYG eine **entfernte** (früher vorhandene) Tour beantwortet, ist weiter offen; beide Regeln (404, Weiterleitung ohne `-t{code}`) bleiben.
+  - Der Titel je Sprache steht im Crawl und könnte bei der Eingabe vorgeschlagen werden.
+  - Weg zum Server noch offen (D65): Screaming Frog läuft nur auf Patricks Mac.
 
 ## Bestand (geprüft 11.12.2026)
 
