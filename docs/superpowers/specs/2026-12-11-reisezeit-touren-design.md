@@ -76,7 +76,12 @@ Diese Änderung geht den Abschnitten C1–C8 vor. Wo sie nichts sagt, gilt der P
   - lebende Tour: `.de`-Adresse → Weiterleitung gefolgt → 200 auf `.com/de-de/…-t1284996/`, mit Titel, `og:availability = instock`, `og:image`, `product:price:amount`.
   - nicht vorhandene Tour t999999999 → 404 (`resource_type: broken`).
 - **Test Headless-Chrome 12.12.2026** (Chrome `--headless=new`, Standardkennung): Cloudflare-Challenge-Seite „GetYourGuide – Error“ für lebende und nicht vorhandene Tour gleich. Ein Headless-Browser käme nur mit Tarnung oder Challenge-Lösen durch.
-- Firecrawl, Tavily oder ein Headless-Browser sind nicht nötig. Modi, die Bot-Schutz gezielt umgehen (Stealth-Proxies, Challenge-Lösen), sind ausgeschlossen.
+- **Test weiterer Dienste 12.12.2026** (lebende Tour / nicht vorhandene Tour):
+  - Crawl4AI 0.9.6 (Open Source, Python + Playwright-Chromium), Standard und mit ehrlicher Kennung „Travelworker link check (Crawl4AI)“: 200 mit Titel / 404. Hinweis: Crawl4AI gibt sich standardmäßig als Desktop-Chrome aus und blendet das Automation-Merkmal aus; durch kam es auch mit ehrlicher Kennung. Braucht Python und Chromium auf dem Server (vgl. Lernnotiz „kein Python auf dem Server“, D10).
+  - Firecrawl v2 `/scrape` mit `proxy: basic` (ausdrücklich, Standard wäre `auto` mit Eskalation auf Enhanced-Proxies): 200 mit Titel / 404. Gehosteter Dienst, neuer Vertrag und Schlüssel.
+  - Tavily `/extract` (basic): beide „Failed to fetch url“ — unbrauchbar.
+  - ScrapeGraphAI nicht getestet: nutzt dieselbe Playwright-Abrufschicht wie Crawl4AI plus ein LLM, das für eine Statusprüfung nichts beiträgt.
+  - Ausgeschlossen bleiben Modi, die Bot-Schutz gezielt umgehen (Firecrawl `enhanced`/`stealth`/`auto`, Stealth-Plugins, Challenge-Lösen). Modi, die Bot-Schutz gezielt umgehen (Stealth-Proxies, Challenge-Lösen), sind ausgeschlossen.
 
 ## Bestand (geprüft 11.12.2026)
 
