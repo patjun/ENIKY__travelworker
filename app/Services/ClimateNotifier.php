@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Filament\Notifications\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -13,7 +14,10 @@ class ClimateNotifier
 {
     public const PERMISSION = 'edit places';
 
-    public function notify(string $title, string $body, string $status, ?int $triggeredBy = null): void
+    /**
+     * @param  string|null  $url  page the notification links to with an "Öffnen" button
+     */
+    public function notify(string $title, string $body, string $status, ?int $triggeredBy = null, ?string $url = null): void
     {
         $recipients = User::query()
             ->where(function (Builder $query): void {
@@ -28,6 +32,7 @@ class ClimateNotifier
                 ->title($title)
                 ->body(nl2br(e($body), false))
                 ->status($status)
+                ->actions($url === null ? [] : [Action::make('open')->label('Öffnen')->url($url)->markAsRead()])
                 ->sendToDatabase($recipient);
         }
     }

@@ -22,6 +22,14 @@ class GygLinkChecker
     public function __construct(private DataForSeoService $dataForSeo) {}
 
     /**
+     * Whether DataForSEO credentials are set; without them manual tours are not checked at all.
+     */
+    public function isEnabled(): bool
+    {
+        return $this->dataForSeo->hasCredentials();
+    }
+
+    /**
      * Checks the tour's stored target URL of the given language; null means unknown (change nothing).
      */
     public function check(PlaceTour $tour, string $language): ?TourOffer

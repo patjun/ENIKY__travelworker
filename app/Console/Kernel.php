@@ -38,6 +38,11 @@ class Kernel extends ConsoleKernel
             ->everyFiveMinutes()
             ->withoutOverlapping();
 
+        // Check the chosen tours at the providers, after the WordPress sync
+        $schedule->command('tours:check')
+            ->dailyAt('04:30')
+            ->withoutOverlapping();
+
         // Fetch new climate months; from the 10th the previous month is complete in ERA5
         $schedule->command('climate:update')
             ->monthlyOn(10, '03:00')

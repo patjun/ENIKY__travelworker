@@ -35,7 +35,7 @@ class PlacePushService
 
         foreach ($languages as $language) {
             try {
-                $sent = $this->pushLanguage($place, $language, $onlyIfChanged) || $sent;
+                $sent = $this->send($place, $language, $onlyIfChanged) || $sent;
             } catch (Throwable $exception) {
                 $firstError ??= $exception;
             }
@@ -48,7 +48,21 @@ class PlacePushService
         return $sent;
     }
 
-    private function pushLanguage(Place $place, string $language, bool $onlyIfChanged): bool
+    /**
+     * Pushes one language; a language without configured WordPress site is skipped (O7, PushPlaceToWordPress).
+     *
+     * @return bool whether the language was sent
+     */
+    public function pushLanguage(Place $place, string $language, bool $onlyIfChanged = false): bool
+    {
+        if (! $this->isConfigured($language)) {
+            return false;
+        }
+
+        return $this->send($place, $language, $onlyIfChanged);
+    }
+
+    private function send(Place $place, string $language, bool $onlyIfChanged): bool
     {
         $payload = $this->builder->build($place, $language);
         $hash = $this->hash($payload);
