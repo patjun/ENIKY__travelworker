@@ -55,4 +55,8 @@ return [
         'base_url' => env('GYG_BASE_URL', 'https://api.getyourguide.com/1'),
     ],
 
+    'tours' => [
+        'show_images' => (bool) env('TOURS_SHOW_IMAGES', false),
+    ],
+
 ];

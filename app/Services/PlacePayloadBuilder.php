@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\TravelSeason;
 use App\Models\ClimateNormal;
 use App\Models\Place;
 use App\Models\PlaceEvent;
 use App\Models\PlaceMonth;
+use App\Services\Tours\TourHtmlRenderer;
 
 /**
  * Builds the JSON for the WordPress plugin according to the data contract (spec "Datenvertrag", review R4 and R11).
@@ -22,6 +24,8 @@ class PlacePayloadBuilder
 
     private const NORMAL_FIELDS = ['month', 'year_from', 'year_to', 'temp_max', 'temp_min', 'precip_mm', 'rain_days', 'sea_temp', 'sunshine_h'];
 
+    public function __construct(private TourHtmlRenderer $tourRenderer) {}
+
     /**
      * Payload for the WordPress site of one language; only the category slug differs between languages.
      *
@@ -29,7 +33,7 @@ class PlacePayloadBuilder
      */
     public function build(Place $place, string $language): array
     {
-        $place->loadMissing(['months', 'events', 'climateNormals']);
+        $place->loadMissing(['months', 'events', 'climateNormals', 'tours']);
 
         $payload = [
             'schema_version' => self::SCHEMA_VERSION,
@@ -63,15 +67,26 @@ class PlacePayloadBuilder
                 'month' => $event->month(),
             ])->values()->all(),
             'providers' => [
-                'viator_destination_id' => $place->viator_destination_id,
-                'viator_tags' => array_map(
-                    fn (string $tag): int|string => ctype_digit($tag) ? (int) $tag : $tag,
-                    array_values($place->viator_tags ?? []),
-                ),
-                'gyg_location' => ['lat' => $place->land_lat, 'lon' => $place->land_lon, 'radius_km' => $place->gyg_radius_km],
                 'stay22' => ['lat' => $place->land_lat, 'lon' => $place->land_lon],
             ],
+            'tours' => $this->tours($place, $language),
         ];
+    }
+
+    /**
+     * Tour cards per season in the payload's language; null drops the block on that page (C6).
+     *
+     * @return array<string, ?string>
+     */
+    private function tours(Place $place, string $language): array
+    {
+        $tours = [];
+
+        foreach (TravelSeason::cases() as $season) {
+            $tours[$season->value] = $this->tourRenderer->render($place, $season, $language);
+        }
+
+        return $tours;
     }
 
     /**

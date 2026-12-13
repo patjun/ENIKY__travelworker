@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\ClimateStatus;
+use App\Enums\TravelSeason;
 use App\Models\ClimateNormal;
 use App\Models\Place;
+use App\Models\PlaceTour;
 use App\Services\PlacePayloadBuilder;
+use App\Services\Tours\TourHtmlRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PlacePayloadBuilderTest extends TestCase
@@ -84,10 +88,14 @@ class PlacePayloadBuilderTest extends TestCase
                 ['date_start' => '2027-05-02', 'date_end' => '2027-05-02', 'title' => ['de' => 'Orthodoxes Ostern'], 'month' => 5],
             ],
             'providers' => [
-                'viator_destination_id' => '1234',
-                'viator_tags' => [21972, 'abc'],
-                'gyg_location' => ['lat' => 39.621735, 'lon' => 19.918091, 'radius_km' => 20],
                 'stay22' => ['lat' => 39.621735, 'lon' => 19.918091],
+            ],
+            'tours' => [
+                'overview' => null,
+                'spring' => null,
+                'summer' => null,
+                'autumn' => null,
+                'winter' => null,
             ],
         ], $payload);
     }
@@ -112,6 +120,50 @@ class PlacePayloadBuilderTest extends TestCase
 
         $this->assertNull($payload['place']['sea']);
         $this->assertNull($payload['climate']['periods']['recent'][0]['sea_temp']);
+    }
+
+    public function test_de_and_en_get_their_own_tour_html(): void
+    {
+        config(['services.tours.show_images' => false]);
+        $place = $this->korfu();
+        $content = fn (string $title): array => [
+            'title' => $title, 'url' => 'https://www.viator.com/tours/Corfu/x/d958-1P1', 'rating' => null, 'review_count' => null,
+            'price_from' => null, 'currency' => null, 'duration_from_minutes' => null, 'duration_to_minutes' => null, 'image_url' => null,
+        ];
+        PlaceTour::factory()->for($place)->create([
+            'season' => 'summer', 'product_code' => '1P1', 'status_de' => 'unavailable', 'status_en' => 'active',
+            'content' => ['de' => $content('Altstadt'), 'en' => $content('Old Town')],
+        ]);
+        PlaceTour::factory()->active()->for($place)->create([
+            'season' => 'autumn', 'product_code' => '2P2',
+            'content' => ['de' => $content('Bootstour'), 'en' => $content('Boat trip')],
+        ]);
+        $builder = app(PlacePayloadBuilder::class);
+        $renderer = app(TourHtmlRenderer::class);
+
+        $german = $builder->build($place->fresh(), 'de')['tours'];
+        $english = $builder->build($place->fresh(), 'en')['tours'];
+
+        $this->assertNull($german['summer']);
+        $this->assertSame($renderer->render($place->fresh(), TravelSeason::Summer, 'en'), $english['summer']);
+        $this->assertStringContainsString('Old Town', $english['summer']);
+        $this->assertStringContainsString('Bootstour', $german['autumn']);
+        $this->assertStringContainsString('Boat trip', $english['autumn']);
+        $this->assertNull($german['overview']);
+        $this->assertNull($english['winter']);
+    }
+
+    public function test_tours_are_loaded_with_one_query(): void
+    {
+        $place = $this->korfu();
+        PlaceTour::factory()->count(3)->active()->for($place)->sequence(['season' => 'summer'], ['season' => 'autumn'], ['season' => 'winter'])->create();
+        $place = Place::query()->find($place->id);
+
+        DB::enableQueryLog();
+        app(PlacePayloadBuilder::class)->build($place, 'de');
+        $tourQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'place_tours'));
+
+        $this->assertCount(1, $tourQueries);
     }
 
     public function test_payload_carries_the_category_slug_of_the_target_language(): void
