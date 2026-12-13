@@ -19,6 +19,8 @@ class TourCheckService
 
     public const MANUAL_MISSES_UNTIL_UNAVAILABLE = 2;
 
+    public const LANGUAGES = ['de', 'en'];
+
     private const MAX_MISSED_CHECKS = 255;
 
     public function __construct(
@@ -61,6 +63,28 @@ class TourCheckService
     public function canCheckManual(PlaceTour $tour, string $language): bool
     {
         return $this->hasUrl($tour, $language) && $this->gygLinkChecker->isEnabled();
+    }
+
+    /**
+     * Applies the editor's manual review of a hand-entered tour (D64): "noch da" makes it active, "weg" unavailable.
+     *
+     * Only languages with a stored URL change; a language without URL stays unknown like after M1.
+     */
+    public function confirmManual(PlaceTour $tour, bool $stillOffered): void
+    {
+        foreach (self::LANGUAGES as $language) {
+            if (! $this->hasUrl($tour, $language)) {
+                continue;
+            }
+
+            if ($stillOffered) {
+                $this->markActive($tour, $language);
+            } else {
+                $this->markUnavailable($tour, $language);
+            }
+        }
+
+        $tour->save();
     }
 
     private function checkApi(PlaceTour $tour, string $language): bool

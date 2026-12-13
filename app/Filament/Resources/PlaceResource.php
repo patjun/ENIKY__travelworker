@@ -193,6 +193,7 @@ class PlaceResource extends Resource
             RelationManagers\MonthsRelationManager::class,
             RelationManagers\EventsRelationManager::class,
             RelationManagers\ClimateReferencesRelationManager::class,
+            RelationManagers\ToursRelationManager::class,
         ];
     }
 

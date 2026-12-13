@@ -243,6 +243,60 @@ class TourCheckServiceTest extends TestCase
         $this->assertNull($tour->fresh()->check_attempted_at_de);
     }
 
+    public function test_confirming_a_manual_tour_as_still_offered_makes_it_active_in_languages_with_url(): void
+    {
+        $tour = $this->manualTour([
+            'status_de' => 'unavailable',
+            'unavailable_since_de' => '2026-12-01 04:30:00',
+            'missed_checks_de' => 2,
+            'content' => ['de' => ['title' => 'Bootstour', 'url' => self::GYG_URL_DE]],
+        ]);
+
+        $this->service()->confirmManual($tour, true);
+
+        $tour->refresh();
+        $this->assertSame(TourStatus::Active, $tour->status_de);
+        $this->assertSame('2026-12-13 04:30:00', $tour->checked_at_de->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-13 04:30:00', $tour->last_result_at_de->format('Y-m-d H:i:s'));
+        $this->assertNull($tour->unavailable_since_de);
+        $this->assertSame(0, $tour->missed_checks_de);
+        $this->assertSame(TourStatus::Unknown, $tour->status_en);
+        $this->assertNull($tour->checked_at_en);
+        $this->assertEquals(['title' => 'Bootstour', 'url' => self::GYG_URL_DE], $tour->contentFor('de'));
+        Http::assertNothingSent();
+    }
+
+    public function test_confirming_a_manual_tour_as_gone_makes_it_unavailable_and_keeps_an_earlier_since_date(): void
+    {
+        $tour = $this->manualTour([
+            'status_de' => 'active',
+            'status_en' => 'unavailable',
+            'unavailable_since_en' => '2026-12-01 04:30:00',
+        ]);
+
+        $this->service()->confirmManual($tour, false);
+
+        $tour->refresh();
+        $this->assertSame(TourStatus::Unavailable, $tour->status_de);
+        $this->assertSame(TourStatus::Unavailable, $tour->status_en);
+        $this->assertSame('2026-12-13 04:30:00', $tour->unavailable_since_de->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-01 04:30:00', $tour->unavailable_since_en->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-13 04:30:00', $tour->last_result_at_de->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-13 04:30:00', $tour->last_result_at_en->format('Y-m-d H:i:s'));
+    }
+
+    public function test_confirming_as_gone_leaves_a_language_without_url_unknown(): void
+    {
+        $tour = $this->manualTour(['content' => ['de' => ['title' => 'Bootstour', 'url' => self::GYG_URL_DE]]]);
+
+        $this->service()->confirmManual($tour, false);
+
+        $tour->refresh();
+        $this->assertSame(TourStatus::Unavailable, $tour->status_de);
+        $this->assertSame(TourStatus::Unknown, $tour->status_en);
+        $this->assertNull($tour->unavailable_since_en);
+    }
+
     private function service(): TourCheckService
     {
         return app(TourCheckService::class);
