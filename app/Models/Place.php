@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\ClimateStatus;
+use App\Enums\TourStatus;
+use App\Enums\TravelSeason;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * A destination with its own travel season pages in WordPress, see docs/superpowers/specs/2026-12-09-reisezeit-design.md.
@@ -41,6 +44,7 @@ class Place extends Model
         'push_hash_de',
         'pushed_at_en',
         'push_hash_en',
+        'tour_alerts',
     ];
 
     protected function casts(): array
@@ -57,6 +61,7 @@ class Place extends Model
             'climate_computed_at' => 'datetime',
             'pushed_at_de' => 'datetime',
             'pushed_at_en' => 'datetime',
+            'tour_alerts' => 'array',
         ];
     }
 
@@ -101,5 +106,23 @@ class Place extends Model
     public function climateNormals(): HasMany
     {
         return $this->hasMany(ClimateNormal::class);
+    }
+
+    public function tours(): HasMany
+    {
+        return $this->hasMany(PlaceTour::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * The tours shown on a season page: the first three that are active in the given language, by position.
+     *
+     * @return Collection<int, PlaceTour>
+     */
+    public function shownTours(TravelSeason $season, string $language): Collection
+    {
+        return $this->tours
+            ->filter(fn (PlaceTour $tour): bool => $tour->season === $season && $tour->statusFor($language) === TourStatus::Active)
+            ->take(3)
+            ->values();
     }
 }
