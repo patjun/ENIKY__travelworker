@@ -282,14 +282,40 @@ class AttractionResourceTest extends TestCase
                 'city_id' => 'required',
                 'street' => 'required',
                 'zip' => 'required',
-                'website' => 'required',
-                'en_website' => 'required',
                 'rating_value' => 'required',
                 'rating_votes_count' => 'required',
                 'latitude' => 'required',
                 'longitude' => 'required',
                 'place_id' => 'required',
-            ]);
+            ])
+            ->assertHasNoFormErrors(['website', 'en_website']);
+    }
+
+    public function test_can_create_attraction_without_website(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $city = City::factory()->create();
+
+        Livewire::test(CreateAttraction::class)
+            ->fillForm([
+                'name' => 'Attraction Without Website',
+                'en_name' => 'Attraction Without Website EN',
+                'city_id' => $city->id,
+                'street' => 'Test Street 123',
+                'zip' => '12345',
+                'website' => '',
+                'en_website' => '',
+                'latitude' => 52.520008,
+                'longitude' => 13.404954,
+                'place_id' => 'test_place_id_without_website',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $attraction = Attraction::query()->where('place_id', 'test_place_id_without_website')->firstOrFail();
+
+        $this->assertNull($attraction->website);
+        $this->assertNull($attraction->en_website);
     }
 
     public function test_create_attraction_validates_email_format(): void
