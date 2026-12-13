@@ -3,6 +3,7 @@
 namespace App\Services\Tours;
 
 use App\Enums\TourProvider;
+use App\Enums\TourStatus;
 use App\Enums\TravelSeason;
 use App\Models\Place;
 use App\Models\PlaceTour;
@@ -39,13 +40,15 @@ class TourHtmlRenderer
     ];
 
     /**
-     * Cards of the shown tours, one line per card, or null when no card remains.
+     * Cards of the first three active tours that can be linked, one line per card, or null when no card remains.
      */
     public function render(Place $place, TravelSeason $season, string $language): ?string
     {
-        $cards = $place->shownTours($season, $language)
+        $cards = $place->tours
+            ->filter(fn (PlaceTour $tour): bool => $tour->season === $season && $tour->statusFor($language) === TourStatus::Active)
             ->map(fn (PlaceTour $tour): ?string => $this->card($tour, $language))
             ->filter()
+            ->take(3)
             ->values();
 
         return $cards->isEmpty() ? null : $cards->implode("\n");

@@ -128,4 +128,9 @@ class PushPlaceToWordPressTest extends TestCase
         $notification = $editor->notifications()->sole();
         $this->assertSame('Korfu: Senden an WordPress (DE) fehlgeschlagen', $notification->data['title']);
     }
+
+    public function test_job_is_dropped_when_its_place_was_deleted(): void
+    {
+        $this->assertTrue((new \ReflectionClass(PushPlaceToWordPress::class))->getProperty('deleteWhenMissingModels')->getDefaultValue());
+    }
 }

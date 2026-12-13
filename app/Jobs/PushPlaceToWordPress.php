@@ -23,6 +23,8 @@ class PushPlaceToWordPress implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 1;
 
+    public bool $deleteWhenMissingModels = true;
+
     public int $timeout = 85;
 
     public function __construct(public Place $place, public string $language) {}

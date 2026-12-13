@@ -307,6 +307,20 @@ class TourHtmlRendererTest extends TestCase
         $this->assertSame(1, substr_count($this->render(), '<article'));
     }
 
+    public function test_a_skipped_card_leaves_its_place_to_the_next_active_tour(): void
+    {
+        config(['services.gyg.partner_id' => null]);
+        $this->manualGygTour(attributes: ['position' => 1]);
+        foreach ([2, 3, 4] as $position) {
+            $this->viatorTour(['title' => "Tour {$position}"], ['position' => $position, 'product_code' => "{$position}P1"]);
+        }
+
+        $html = $this->render();
+
+        $this->assertSame(3, substr_count($html, '<article'));
+        $this->assertStringContainsString('Tour 4', $html);
+    }
+
     public function test_gyg_url_with_an_existing_query_gets_the_partner_parameters_appended(): void
     {
         $this->manualGygTour('https://www.getyourguide.com/corfu-l1234/boat-t123456/?ranking_uuid=abc');
