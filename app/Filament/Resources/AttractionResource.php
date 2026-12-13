@@ -74,7 +74,6 @@ class AttractionResource extends Resource
                                                 ->required()
                                                 ->live(),
                                             Forms\Components\TextInput::make('website')
-                                                ->required()
                                                 ->label('Website')
                                                 ->url(),
                                             Forms\Components\TextInput::make('website_opening_hours')
@@ -96,7 +95,6 @@ class AttractionResource extends Resource
                                                 ->live(),
                                             Forms\Components\TextInput::make('en_website')
                                                 ->label('Website (EN)')
-                                                ->required()
                                                 ->url(),
                                             Forms\Components\TextInput::make('en_website_opening_hours')
                                                 ->label('Website Opening Hours (EN)')
