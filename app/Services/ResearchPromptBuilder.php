@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\TravelSeason;
+use App\Models\ClimateNormal;
+use App\Models\Place;
+use App\Models\PlaceEvent;
+use App\Models\PlaceMonth;
+use Illuminate\Support\Collection;
+
+/**
+ * Builds the research prompt for the travel season pages of a place: the fixed instructions of
+ * resources/views/prompts/travel-season-research.blade.php filled with the data Travelworker already has.
+ *
+ * The field list in the template mirrors eniky_rz_field_schema() of the eniky-travel plugin and has to follow it.
+ */
+class ResearchPromptBuilder
+{
+    public const MONTH_NAMES = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+    public const SEASON_MONTHS = [
+        'spring' => 'März–Mai',
+        'summer' => 'Juni–August',
+        'autumn' => 'September–November',
+        'winter' => 'Dezember–Februar',
+    ];
+
+    /**
+     * @param  list<TravelSeason>  $seasons  Pages to research.
+     */
+    public function build(Place $place, string $language, array $seasons, int $year): string
+    {
+        $place->loadMissing(['country', 'months', 'events', 'climateNormals']);
+
+        $seasons = array_values(array_filter(TravelSeason::cases(), fn (TravelSeason $season): bool => in_array($season, $seasons, true)));
+        $hasSea = $place->sea_lat !== null && $place->sea_lon !== null;
+        $metrics = $this->metrics($hasSea);
+        $recent = $place->climateNormals->where('period', ClimateNormal::PERIOD_RECENT)->keyBy('month');
+        $reference = $place->climateNormals->where('period', ClimateNormal::PERIOD_REFERENCE)->keyBy('month');
+
+        return view('prompts.travel-season-research', [
+            'placeName' => $language === 'en' ? $place->name_en : $place->name_de,
+            'countryName' => $language === 'en' ? $place->country?->name_en : $place->country?->name_de,
+            'language' => strtoupper($language),
+            'pages' => implode(', ', array_map(fn (TravelSeason $season): string => $season->label(), $seasons)),
+            'year' => $year,
+            'withOverview' => in_array(TravelSeason::Overview, $seasons, true),
+            'seasonPages' => collect($seasons)
+                ->reject(fn (TravelSeason $season): bool => $season === TravelSeason::Overview)
+                ->map(fn (TravelSeason $season): string => $season->label().' ('.self::SEASON_MONTHS[$season->value].')')
+                ->implode(', '),
+            'climateTable' => $recent->isEmpty() ? null : $this->climateTable($metrics, $recent, $reference),
+            'recentYears' => $this->years($recent),
+            'referenceYears' => $this->years($reference) ?? '1991–2020',
+            'missing' => $recent->isEmpty() ? null : $this->missing($metrics, $recent),
+            'ratings' => $place->months->map(fn (PlaceMonth $month): string => sprintf(
+                '- %s: Wetter %s, Baden %s, Andrang %s',
+                self::MONTH_NAMES[$month->month],
+                strtolower($month->rating_weather->label()),
+                strtolower($month->rating_swim->label()),
+                strtolower($month->crowds->label()),
+            ))->implode("\n"),
+            'events' => $place->events->map(fn (PlaceEvent $event): string => sprintf(
+                '- %s–%s: %s',
+                $event->date_start->format('d.m.Y'),
+                $event->date_end->format('d.m.Y'),
+                implode(' / ', array_filter([$event->title_de, $event->title_en])),
+            ))->implode("\n"),
+        ])->render();
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int}> field => [column label, decimals]
+     */
+    private function metrics(bool $hasSea): array
+    {
+        return array_filter([
+            'temp_max' => ['Tag °C', 1],
+            'temp_min' => ['Nacht °C', 1],
+            'sea_temp' => $hasSea ? ['Wasser °C', 1] : null,
+            'precip_mm' => ['Niederschlag mm', 0],
+            'rain_days' => ['Regentage', 0],
+        ]);
+    }
+
+    /**
+     * @param  array<string, array{0: string, 1: int}>  $metrics
+     * @param  Collection<int, ClimateNormal>  $recent
+     * @param  Collection<int, ClimateNormal>  $reference
+     */
+    private function climateTable(array $metrics, Collection $recent, Collection $reference): string
+    {
+        $lines = [
+            '| Monat | '.implode(' | ', array_column($metrics, 0)).' |',
+            '|'.str_repeat(' --- |', count($metrics) + 1),
+        ];
+
+        foreach (self::MONTH_NAMES as $month => $name) {
+            $cells = [];
+
+            foreach ($metrics as $field => [, $decimals]) {
+                $value = $recent->get($month)?->{$field};
+                $normal = $reference->get($month)?->{$field};
+                $cells[] = $value === null
+                    ? '–'
+                    : $this->number($value, $decimals).($normal === null ? '' : ' ('.$this->number($normal, $decimals).')');
+            }
+
+            $lines[] = '| '.$name.' | '.implode(' | ', $cells).' |';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Months and values without a recent value, e.g. "Dezember (alle Werte); Januar–November: Wasser".
+     *
+     * @param  array<string, array{0: string, 1: int}>  $metrics
+     * @param  Collection<int, ClimateNormal>  $recent
+     */
+    private function missing(array $metrics, Collection $recent): ?string
+    {
+        $withoutRow = [];
+        $byGap = [];
+
+        foreach (array_keys(self::MONTH_NAMES) as $month) {
+            $normal = $recent->get($month);
+
+            if ($normal === null) {
+                $withoutRow[] = $month;
+
+                continue;
+            }
+
+            $gaps = array_values(array_filter(array_keys($metrics), fn (string $field): bool => $normal->{$field} === null));
+
+            if ($gaps !== []) {
+                $byGap[implode(', ', array_map(fn (string $field): string => explode(' ', $metrics[$field][0])[0], $gaps))][] = $month;
+            }
+        }
+
+        $parts = $withoutRow === [] ? [] : [$this->monthRanges($withoutRow).' (alle Werte)'];
+
+        foreach ($byGap as $fields => $months) {
+            $parts[] = $this->monthRanges($months).': '.$fields;
+        }
+
+        return $parts === [] ? null : implode('; ', $parts);
+    }
+
+    /**
+     * @param  list<int>  $months
+     */
+    private function monthRanges(array $months): string
+    {
+        $ranges = [];
+        $start = $previous = array_shift($months);
+
+        foreach ([...$months, null] as $month) {
+            if ($month !== null && $month === $previous + 1) {
+                $previous = $month;
+
+                continue;
+            }
+
+            $ranges[] = $start === $previous ? self::MONTH_NAMES[$start] : self::MONTH_NAMES[$start].'–'.self::MONTH_NAMES[$previous];
+            $start = $previous = $month;
+        }
+
+        return implode(', ', $ranges);
+    }
+
+    /**
+     * @param  Collection<int, ClimateNormal>  $normals
+     */
+    private function years(Collection $normals): ?string
+    {
+        $from = $normals->min('year_from');
+        $to = $normals->max('year_to');
+
+        return $from === null || $to === null ? null : $from.'–'.$to;
+    }
+
+    private function number(float|int|string $value, int $decimals): string
+    {
+        return number_format((float) $value, $decimals, ',', '.');
+    }
+}

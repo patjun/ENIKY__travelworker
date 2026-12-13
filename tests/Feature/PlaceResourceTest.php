@@ -398,4 +398,36 @@ class PlaceResourceTest extends TestCase
         $this->assertSame(ClimateMetric::TempMax, $reference->metric);
         $this->assertEqualsWithDelta(32.6, $reference->value, 0.001);
     }
+
+    public function test_editor_gets_the_research_prompt_for_the_chosen_language_and_pages(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['name_de' => 'Korfu', 'name_en' => 'Corfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->assertSee('- Ort: Korfu')
+            ->assertSee('- Seiten: Übersicht, Frühling, Sommer, Herbst, Winter')
+            ->assertSee('- Reisejahr: '.(now()->year + 1))
+            ->setActionData(['language' => 'en', 'year' => 2028])
+            ->set('mountedActionsData.0.seasons', ['autumn'])
+            ->assertSee('- Ort: Corfu')
+            ->assertSee('- Seiten: Herbst')
+            ->assertSee('- Reisejahr: 2028')
+            ->assertSee('Kopieren');
+    }
+
+    public function test_research_prompt_survives_an_empty_page_selection_and_year(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['name_de' => 'Korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->set('mountedActionsData.0.seasons', [])
+            ->setActionData(['year' => ''])
+            ->assertHasNoActionErrors()
+            ->assertSee('- Ort: Korfu')
+            ->assertSee('- Reisejahr: '.(now()->year + 1));
+    }
 }
