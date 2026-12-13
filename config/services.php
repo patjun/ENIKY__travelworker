@@ -42,4 +42,17 @@ return [
         'key' => env('CDSAPI_KEY'),
     ],
 
+    'viator' => [
+        'key' => env('VIATOR_API_KEY'),
+        'base_url' => env('VIATOR_BASE_URL', 'https://api.viator.com/partner'),
+        'search_timeout' => 45,
+        'timeout' => 10,
+    ],
+
+    'gyg' => [
+        'access_token' => env('GYG_ACCESS_TOKEN'),
+        'partner_id' => env('GYG_PARTNER_ID'),
+        'base_url' => env('GYG_BASE_URL', 'https://api.getyourguide.com/1'),
+    ],
+
 ];
