@@ -161,6 +161,8 @@ Viator mit dem vorhandenen Schlüssel gegen die **Sandbox** `https://api.sandbox
 2. Bildkopien (O11, V5): Affiliate-Bedingungen im Viator-Konto prüfen; ohne Erlaubnis gilt D51 C (Karten ohne Bild).
 3. Maschinell übersetzte DE-Touren zulassen (V3)? Ohne sie bleiben auf Korfu 13 deutsche Viator-Touren.
 
+- **D66 (Patrick, 13.12.2026): Maschinelle Übersetzungen zulassen, mit Hinweis.** Suche und `fetch` mit maschinellen Übersetzungen; `translationInfo` wird je Sprache in `content` gespeichert, Trefferliste und Relation Manager zeigen „maschinell übersetzt“. Die Auswahl je Tour trifft Patrick.
+
 ## C2 Travelworker: Daten
 
 Neue Tabelle `place_tours`:
