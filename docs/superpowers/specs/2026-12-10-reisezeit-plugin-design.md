@@ -1104,7 +1104,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: R3/D27, R18/D42, O2, R5/D34, R8/D30
   - Files: inc/reisezeit/seo.php, inc/reisezeit/cache.php
   - Verify: phpunit + /qa (JSON-LD, Sitemap, Breadcrumb, hreflang)
-- [ ] **B8 (P1, human: ~3h / CC: ~20min)** — beide Sites — Regression und Abnahme
+- [x] **B8 (P1, human: ~3h / CC: ~20min)** — beide Sites — Regression und Abnahme (14.12.2026, lokal; Patrick: lokale Abnahme reicht, kein Test mit Live-Daten. URL-Abgleich 0 Abweichungen, auch nach den Review-Korrekturen; Lighthouse, Mobilansicht und Konsole nicht maschinell geprüft)
   - Surfaced by: R11/D33, R20/D44
   - Files: Skript im Scratch/`scripts/`, lokale Einrichtung (Benutzer Blog 1 und 2, Korfu-Seiten)
   - Verify: URL-Skript null Abweichungen, /qa
