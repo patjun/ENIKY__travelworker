@@ -6,7 +6,7 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
-## [1.3.0] - noch nicht veröffentlicht
+## [1.3.0] - 2026-12-14
 
 Braucht Attraction Manager 1.9.0 und eniky-travel 1.1.0.
 
