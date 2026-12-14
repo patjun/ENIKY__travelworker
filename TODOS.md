@@ -38,7 +38,31 @@
 **Priority:** P3
 **Depends on:** Reisezeit Teil C umgesetzt
 
+### Tour-Inhalte bei mehreren Queue-Workern atomar ändern
+
+**What:** `TourCheckService::checkApi()` liest das ganze `content`-JSON, ändert eine Sprache und speichert die ganze Spalte. Bei mehr als einem Worker können sich die DE- und EN-Prüfung derselben Tour überschreiben. Lösung: nur den Sprachschlüssel aktualisieren (JSON-Pfad-Update) oder die Zeile sperren.
+
+**Why:** Live läuft genau ein Worker, deshalb heute kein Problem. Wird ein zweiter Worker eingerichtet, kann eine Sprache ihre Tour-Daten verlieren.
+
+**Context:** Review 14.12.2026 (Travelworker, Hinweis 7).
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** zweiter Queue-Worker
+
 ## WordPress
+
+### Kleinere Absicherungen am Reisezeit-Endpunkt (Attraction Manager)
+
+**What:** (1) Ersten Push eines Orts gegen Gleichzeitigkeit absichern (`SELECT … FOR UPDATE` oder `INSERT … ON DUPLICATE KEY UPDATE` in `class-travel-place-store.php`). (2) Fehlt im `tours`-Objekt eine Jahreszeit, die gespeicherte Jahreszeit behalten statt auf `null` zu setzen (`class-travel-place-tours.php`).
+
+**Why:** (1) Zwei gleichzeitige erste Pushes eines neuen Orts: der zweite scheitert am Unique-Key mit 500; heilt sich über den Retry von Travelworker, erzeugt aber einen Logeintrag. (2) Heute sendet Travelworker immer alle fünf Schlüssel; ein künftiger Absender mit Teilobjekt würde Touren löschen.
+
+**Context:** Review 14.12.2026 (Attraction Manager, Hinweise 2 und 4), kein Fehler im heutigen Ablauf.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** keine
 
 ### Partnerseite im Cache leeren, wenn eine Übersetzung veröffentlicht wird
 

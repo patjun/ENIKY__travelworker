@@ -216,7 +216,7 @@ Der Ort im Push bekommt ein optionales Feld:
 
 ```json
 "tours": {
-  "overview": "<section class=\"et-rz-tours\">…</section>",
+  "overview": "<article class=\"et-rz-card\">…</article>…",
   "spring": null,
   "summer": "…",
   "autumn": "…",
@@ -233,7 +233,7 @@ Der Ort im Push bekommt ein optionales Feld:
 ## C7 Attraction Manager (in B1 1.8.0)
 
 - Spalte `tours` (JSON, nullable) in `{prefix}eniky_places`. Der Inhalt wird immer ganz geschrieben und gelesen.
-- Prüfung: Schlüssel nur aus den fünf Saisons, Werte String oder `null`. Das HTML wird mit `wp_kses` und einer festen Liste erlaubter Tags und Attribute gespeichert (section, div, article, h3, p, span jeweils mit `class`; a mit `href`/`rel`/`target`/`class`; img mit `src`/`alt`/`loading`/`width`/`height`/`class`, O10). Nur `https`-URLs.
+- Prüfung: Schlüssel nur aus den fünf Saisons, Werte String oder `null`. Das HTML wird mit `wp_kses` und einer festen Liste erlaubter Tags und Attribute gespeichert (article, div, h3, p, span, dl, dt, dd jeweils mit `class`; a mit `href`/`rel`/`target`/`class`; img mit `src`/`alt`/`loading`/`width`/`height`/`class`, O10). Nur `https`-URLs. Stand Review 14.12.2026: Die Karten kommen ohne umschließendes `section`, deshalb fehlt `section` in der Liste (`class-travel-place-tours.php`).
 - **Bilder (D51, D57):** Beim Speichern entfernt der AM `<img>` mit noch nicht vorhandenen Bildern merkt sich deren Quell-URLs (Spalte `tour_images_pending`, JSON) und plant einen einmaligen WP-Cron-Lauf (`wp_schedule_single_event`). Dieser lädt jedes noch nicht vorhandene Bild aus dem Tour-HTML einmal herunter (nur https, nur Anbieter-Domains, max. 2 MB, JPEG/PNG/WebP), legt es in den Uploads der Site ab (Schlüssel aus Anbieter, Code und Hash der Quell-URL ohne Query, O6; 5 s Timeout je Bild; Umschreiben mit `WP_HTML_Tag_Processor`, nicht `DOMDocument`, damit `{et_campaign}` erhalten bleibt, O4), ergänzt das HTML mit der lokalen URL und leert den Cache. Anbieter-URLs erscheinen nie im Frontend; der Push bleibt unter dem 20-s-Timeout von Travelworker. Bilder, die das Tour-HTML keines Orts der Site mehr nutzt, werden gelöscht (O6). Schlägt ein Download fehl, fällt das `<img>` weg, die Karte bleibt. Nur wenn C1 belegt, dass Kopien erlaubt sind; sonst schickt Travelworker keine Bild-URLs.
 - **Änderungsdatum (D52):** `payload_hash` wird ohne `tours` berechnet. Ein Tourentausch ändert `changed_at` nicht, die Action `am_travel_place_saved` läuft trotzdem.
 - `am_get_travel_place()` gibt `tours` mit zurück.
