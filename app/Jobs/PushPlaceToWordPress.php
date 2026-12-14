@@ -5,7 +5,7 @@ namespace App\Jobs;
 use App\Models\Place;
 use App\Services\ClimateNotifier;
 use App\Services\PlacePushService;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -13,9 +13,10 @@ use Throwable;
 /**
  * Sends one language of a place to WordPress when its JSON changed (C5, O7).
  *
- * Unique per place and language and dispatched with a delay, so several changes in a row lead to one push.
+ * Unique per place and language and dispatched with a delay, so several changes in a row lead to one push. The lock
+ * ends when the push starts, so a change made during a running push queues the next one.
  */
-class PushPlaceToWordPress implements ShouldBeUnique, ShouldQueue
+class PushPlaceToWordPress implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
 

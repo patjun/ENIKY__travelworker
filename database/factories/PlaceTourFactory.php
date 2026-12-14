@@ -41,6 +41,19 @@ class PlaceTourFactory extends Factory
     }
 
     /**
+     * Viator tour with a title and a product link in both languages, so it gets a card.
+     */
+    public function linkable(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'content' => [
+                'de' => ['title' => 'Tour '.$attributes['product_code'], 'url' => 'https://www.viator.com/tours/Test/d1-'.$attributes['product_code']],
+                'en' => ['title' => 'Tour '.$attributes['product_code'], 'url' => 'https://www.viator.com/tours/Test/d1-'.$attributes['product_code']],
+            ],
+        ]);
+    }
+
+    /**
      * GetYourGuide tour entered by hand.
      */
     public function manualGyg(): static

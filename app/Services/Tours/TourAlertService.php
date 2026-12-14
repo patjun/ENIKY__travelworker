@@ -27,11 +27,11 @@ class TourAlertService
 
     public const GYG_NOTICE_KEY = 'gyg_manual_check';
 
-    public const SHOWN_TOURS = 3;
+    public const SHOWN_TOURS = TourHtmlRenderer::SHOWN_TOURS;
 
     public const GYG_BLOCKED_DAYS = 28;
 
-    public function __construct(private readonly ClimateNotifier $notifier) {}
+    public function __construct(private readonly ClimateNotifier $notifier, private readonly TourHtmlRenderer $renderer) {}
 
     /**
      * Updates the season levels of the language and the GYG notice; notifies only when a level turns non-empty.
@@ -46,7 +46,7 @@ class TourAlertService
 
             foreach (TravelSeason::cases() as $season) {
                 $key = "{$season->value}.{$language}";
-                $level = $this->level($tours->where('season', $season), $language);
+                $level = $this->level($tours->where('season', $season), $season, $language);
 
                 if ($level === null) {
                     unset($alerts[$key]);
@@ -81,15 +81,17 @@ class TourAlertService
     }
 
     /**
+     * Counts the tours that get a card, so the level matches what the page shows.
+     *
      * @param  Collection<int, PlaceTour>  $tours
      */
-    private function level(Collection $tours, string $language): ?string
+    private function level(Collection $tours, TravelSeason $season, string $language): ?string
     {
         if ($tours->every(fn (PlaceTour $tour): bool => $tour->statusFor($language) === TourStatus::Unknown)) {
             return null;
         }
 
-        $active = $tours->filter(fn (PlaceTour $tour): bool => $tour->statusFor($language) === TourStatus::Active)->count();
+        $active = $this->renderer->renderableTours($tours, $season, $language)->count();
 
         return match (true) {
             $active < self::SHOWN_TOURS => self::LEVEL_GAP,

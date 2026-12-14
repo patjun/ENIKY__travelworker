@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\TravelSeason;
 use App\Models\Place;
 use App\Models\PlaceTour;
+use App\Services\Tours\TourAlertService;
 use App\Services\Tours\TourHtmlRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -319,6 +320,39 @@ class TourHtmlRendererTest extends TestCase
 
         $this->assertSame(3, substr_count($html, '<article'));
         $this->assertStringContainsString('Tour 4', $html);
+    }
+
+    public function test_shown_tours_and_the_alert_level_follow_the_rendered_cards(): void
+    {
+        $this->viatorTour(['title' => 'Erste'], ['position' => 1, 'product_code' => '1P1']);
+        $unlinkable = $this->viatorTour(['title' => 'Ohne Link', 'url' => null], ['position' => 2, 'product_code' => '2P1']);
+        $this->viatorTour(['title' => 'Dritte'], ['position' => 3, 'product_code' => '3P1']);
+
+        $html = $this->render();
+        $place = $this->place->fresh();
+        app(TourAlertService::class)->update($place, 'de');
+
+        $this->assertSame(2, substr_count($html, '<article'));
+        $this->assertStringNotContainsString('Ohne Link', $html);
+        $this->assertSame(['1P1', '3P1'], $place->shownTours(TravelSeason::Summer, 'de')->pluck('product_code')->all());
+        $this->assertFalse($unlinkable->fresh()->isShown('de'));
+        $this->assertSame(TourAlertService::LEVEL_GAP, $place->fresh()->tour_alerts['summer.de'] ?? null);
+    }
+
+    public function test_gyg_tours_without_partner_id_are_neither_shown_nor_counted(): void
+    {
+        config(['services.gyg.partner_id' => null]);
+        $gyg = $this->manualGygTour(attributes: ['position' => 1]);
+        foreach ([2, 3, 4] as $position) {
+            $this->viatorTour(['title' => "Tour {$position}"], ['position' => $position, 'product_code' => "{$position}P1"]);
+        }
+
+        $place = $this->place->fresh();
+        app(TourAlertService::class)->update($place, 'de');
+
+        $this->assertSame(['2P1', '3P1', '4P1'], $place->shownTours(TravelSeason::Summer, 'de')->pluck('product_code')->all());
+        $this->assertFalse($gyg->fresh()->isShown('de'));
+        $this->assertSame(TourAlertService::LEVEL_NO_SPARE, $place->fresh()->tour_alerts['summer.de'] ?? null);
     }
 
     public function test_gyg_url_with_an_existing_query_gets_the_partner_parameters_appended(): void

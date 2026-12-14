@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Livewire\Attributes\Locked;
 use Throwable;
 
 /**
@@ -58,9 +59,11 @@ class ToursRelationManager extends RelationManager
 
     /**
      * Search results of the open "Touren suchen" dialog per season and filter state, so re-renders do not search again.
+     * Locked, because the chosen tours are stored from it: the browser must not change it.
      *
      * @var array<string, array{options: array<string, string>, contents: array<string, array<string, mixed>>, failed: bool}>
      */
+    #[Locked]
     public array $tourSearchCache = [];
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool

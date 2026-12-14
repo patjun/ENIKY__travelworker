@@ -104,7 +104,7 @@ class PlaceTourTest extends TestCase
     public function test_shown_tours_are_the_first_three_active_in_the_language_of_the_season(): void
     {
         $place = Place::factory()->create();
-        $make = fn (string $code, int $position, string $statusDe, string $statusEn = 'active', string $season = 'autumn') => PlaceTour::factory()->for($place)->create([
+        $make = fn (string $code, int $position, string $statusDe, string $statusEn = 'active', string $season = 'autumn') => PlaceTour::factory()->linkable()->for($place)->create([
             'product_code' => $code,
             'position' => $position,
             'season' => $season,
@@ -129,7 +129,7 @@ class PlaceTourTest extends TestCase
     public function test_is_shown_tells_whether_a_tour_is_among_the_shown_ones(): void
     {
         $place = Place::factory()->create();
-        $tours = collect(range(1, 4))->map(fn (int $position) => PlaceTour::factory()->for($place)->create([
+        $tours = collect(range(1, 4))->map(fn (int $position) => PlaceTour::factory()->linkable()->for($place)->create([
             'season' => 'spring',
             'position' => $position,
             'status_de' => 'active',

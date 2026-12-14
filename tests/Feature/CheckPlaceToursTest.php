@@ -147,7 +147,7 @@ class CheckPlaceToursTest extends TestCase
         $tours = collect(range(1, 5))->map(fn (int $index): PlaceTour => $this->tour($place, "T{$index}", $index, [
             'status_de' => $index <= 3 ? 'active' : 'unavailable',
             'season' => 'autumn',
-        ]));
+        ], linkable: true));
 
         $this->runJob($place, 'de');
 
@@ -177,7 +177,7 @@ class CheckPlaceToursTest extends TestCase
     {
         config(['services.viator.key' => '']);
         $place = $this->korfu(['tour_alerts' => ['autumn.de' => 'gap']]);
-        collect(range(1, 3))->each(fn (int $index): PlaceTour => $this->tour($place, "T{$index}", $index, ['status_de' => 'active', 'season' => 'autumn']));
+        collect(range(1, 3))->each(fn (int $index): PlaceTour => $this->tour($place, "T{$index}", $index, ['status_de' => 'active', 'season' => 'autumn'], linkable: true));
 
         $this->runJob($place, 'de');
 
@@ -285,9 +285,11 @@ class CheckPlaceToursTest extends TestCase
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function tour(Place $place, string $code, int $position, array $attributes = []): PlaceTour
+    private function tour(Place $place, string $code, int $position, array $attributes = [], bool $linkable = false): PlaceTour
     {
-        return PlaceTour::factory()->for($place)->create(['product_code' => $code, 'position' => $position] + $attributes);
+        $factory = $linkable ? PlaceTour::factory()->linkable() : PlaceTour::factory();
+
+        return $factory->for($place)->create(['product_code' => $code, 'position' => $position] + $attributes);
     }
 
     private function manualTour(Place $place, string $code, int $position, ?string $attemptedAt, bool $withEnglish = true): PlaceTour

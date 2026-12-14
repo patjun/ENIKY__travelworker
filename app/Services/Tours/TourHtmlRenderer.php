@@ -7,6 +7,7 @@ use App\Enums\TourStatus;
 use App\Enums\TravelSeason;
 use App\Models\Place;
 use App\Models\PlaceTour;
+use Illuminate\Support\Collection;
 
 /**
  * Renders the tour cards of one season page (C4, M2). Only the card articles: eniky-travel wraps them in its own
@@ -16,6 +17,8 @@ use App\Models\PlaceTour;
  */
 class TourHtmlRenderer
 {
+    public const SHOWN_TOURS = 3;
+
     private const GYG_PRODUCT_HOSTS = GetYourGuideClient::PRODUCT_HOSTS;
 
     private const ENCODED_CAMPAIGN_PLACEHOLDER = '%7Bet_campaign%7D';
@@ -40,29 +43,61 @@ class TourHtmlRenderer
     ];
 
     /**
-     * Cards of the first three active tours that can be linked, one line per card, or null when no card remains.
+     * Cards of the shown tours, one line per card, or null when no card remains.
      */
     public function render(Place $place, TravelSeason $season, string $language): ?string
     {
-        $cards = $place->tours
-            ->filter(fn (PlaceTour $tour): bool => $tour->season === $season && $tour->statusFor($language) === TourStatus::Active)
-            ->map(fn (PlaceTour $tour): ?string => $this->card($tour, $language))
-            ->filter()
-            ->take(3)
-            ->values();
+        $cards = $this->shownTours($place->tours, $season, $language)
+            ->map(fn (PlaceTour $tour): string => $this->card($tour, $language));
 
         return $cards->isEmpty() ? null : $cards->implode("\n");
     }
 
-    private function card(PlaceTour $tour, string $language): ?string
+    /**
+     * The tours a season page shows: the first three of the renderable tours, by position.
+     *
+     * @param  Collection<int, PlaceTour>  $tours
+     * @return Collection<int, PlaceTour>
+     */
+    public function shownTours(Collection $tours, TravelSeason $season, string $language): Collection
+    {
+        return $this->renderableTours($tours, $season, $language)->take(self::SHOWN_TOURS)->values();
+    }
+
+    /**
+     * Tours of the season that are active in the language and can be linked, so they get a card.
+     *
+     * @param  Collection<int, PlaceTour>  $tours
+     * @return Collection<int, PlaceTour>
+     */
+    public function renderableTours(Collection $tours, TravelSeason $season, string $language): Collection
+    {
+        return $tours
+            ->filter(fn (PlaceTour $tour): bool => $tour->season === $season
+                && $tour->statusFor($language) === TourStatus::Active
+                && $this->titleAndLink($tour, $language) !== null)
+            ->values();
+    }
+
+    /**
+     * @return array{0: string, 1: string}|null
+     */
+    private function titleAndLink(PlaceTour $tour, string $language): ?array
     {
         $content = $tour->contentFor($language);
         $title = is_string($content['title'] ?? null) ? trim($content['title']) : '';
         $url = $this->link($tour->provider, $content['url'] ?? null);
 
-        if ($title === '' || $url === null) {
-            return null;
-        }
+        return $title === '' || $url === null ? null : [$title, $url];
+    }
+
+    /**
+     * Card of a renderable tour.
+     */
+    private function card(PlaceTour $tour, string $language): string
+    {
+        $content = $tour->contentFor($language);
+        [$title, $url] = $this->titleAndLink($tour, $language);
 
         $facts = '';
         $duration = $this->duration($content['duration_from_minutes'] ?? null, $content['duration_to_minutes'] ?? null, $language);

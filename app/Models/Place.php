@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ClimateStatus;
-use App\Enums\TourStatus;
 use App\Enums\TravelSeason;
+use App\Services\Tours\TourHtmlRenderer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -114,15 +114,12 @@ class Place extends Model
     }
 
     /**
-     * The tours shown on a season page: the first three that are active in the given language, by position.
+     * The tours shown on a season page, exactly as the tour renderer picks them.
      *
      * @return Collection<int, PlaceTour>
      */
     public function shownTours(TravelSeason $season, string $language): Collection
     {
-        return $this->tours
-            ->filter(fn (PlaceTour $tour): bool => $tour->season === $season && $tour->statusFor($language) === TourStatus::Active)
-            ->take(3)
-            ->values();
+        return app(TourHtmlRenderer::class)->shownTours($this->tours, $season, $language);
     }
 }

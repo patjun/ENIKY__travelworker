@@ -8,6 +8,8 @@ use App\Services\PlacePushService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Queue\CallQueuedHandler;
+use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -60,6 +62,23 @@ class PushPlaceToWordPressTest extends TestCase
 
         Queue::assertPushed(PushPlaceToWordPress::class, 3);
         $this->assertSame("{$place->id}-de", (new PushPlaceToWordPress($place, 'de'))->uniqueId());
+    }
+
+    public function test_a_change_during_a_running_push_queues_the_next_push(): void
+    {
+        Queue::fake();
+        $place = $this->korfu();
+        PushPlaceToWordPress::dispatchDelayed($place, 'de');
+        $queued = Queue::pushed(PushPlaceToWordPress::class)->sole();
+        $this->mock(PlacePushService::class)->shouldReceive('pushLanguage')->once()->andReturnUsing(function () use ($place): bool {
+            PushPlaceToWordPress::dispatchDelayed($place, 'de');
+
+            return true;
+        });
+
+        app(CallQueuedHandler::class)->call(new FakeJob, ['command' => serialize($queued)]);
+
+        Queue::assertPushed(PushPlaceToWordPress::class, 2);
     }
 
     public function test_dispatch_for_all_languages_queues_one_job_per_language(): void

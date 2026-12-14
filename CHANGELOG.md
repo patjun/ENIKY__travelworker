@@ -37,6 +37,9 @@ Braucht Attraction Manager 1.9.0 und eniky-travel 1.1.0.
 - Nach der Klimaberechnung wird je Sprache im Hintergrund an WordPress gesendet. Ein langsames WordPress führt nicht mehr zur falschen Meldung „konnten nicht berechnet werden“.
 - Ändert die nächtliche Tourprüfung etwas, wird der Push sofort eingeplant. Bricht die Prüfung danach ab, bleibt die Seite nicht veraltet.
 - Bricht die Verarbeitung eines Klimadaten-Abrufs ab, wird der Abruf als fehlgeschlagen markiert und gemeldet. Bisher hing er bis zur 48-Stunden-Zeitüberschreitung.
+- Touren ohne verlinkbare Adresse oder Titel zählen nicht mehr als gezeigt. Spalte „gezeigt“ und Meldung „weniger als drei Touren“ passen jetzt zu den Karten auf der Seite.
+- Wird ein Ort während eines laufenden Pushs geändert, wird der nächste Push sofort eingeplant statt verworfen.
+- Die Suchergebnisse im Dialog „Touren suchen“ lassen sich im Browser nicht mehr verändern.
 
 ## [1.2.0] - 2026-04-27
 

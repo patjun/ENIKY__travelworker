@@ -18,6 +18,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -76,7 +77,7 @@ class ToursRelationManagerTest extends TestCase
 
     public function test_tours_are_listed_per_season_tab_with_status_and_shown_flags(): void
     {
-        $shown = collect(range(1, 3))->map(fn (int $position): PlaceTour => $this->tour(['position' => $position, 'status_de' => 'active']));
+        $shown = collect(range(1, 3))->map(fn (int $position): PlaceTour => $this->tour(['position' => $position, 'status_de' => 'active'], linkable: true));
         $spare = $this->tour([
             'position' => 4,
             'status_de' => 'active',
@@ -103,6 +104,18 @@ class ToursRelationManagerTest extends TestCase
             ->assertSee('Nicht mehr angeboten')
             ->assertSee('DE 12.12.2026')
             ->assertSee('EN 01.12.2026');
+    }
+
+    public function test_the_shown_column_skips_tours_without_a_link_like_the_page(): void
+    {
+        $tours = collect(range(1, 4))->map(fn (int $position): PlaceTour => $this->tour(['position' => $position, 'status_de' => 'active'], linkable: true));
+        $tours[1]->update(['content' => ['de' => ['title' => 'Ohne Link', 'url' => null]]]);
+
+        $this->toursManager()
+            ->set('activeTab', 'summer')
+            ->assertTableColumnStateSet('shown_de', true, $tours[0])
+            ->assertTableColumnStateSet('shown_de', false, $tours[1])
+            ->assertTableColumnStateSet('shown_de', true, $tours[3]);
     }
 
     public function test_manual_tours_are_marked_in_the_provider_column(): void
@@ -242,6 +255,17 @@ class ToursRelationManagerTest extends TestCase
         $this->assertSame('gap', $this->place->fresh()->tour_alerts['summer.de'] ?? null);
         $this->assertSame('gap', $this->place->fresh()->tour_alerts['summer.en'] ?? null);
         $this->assertPushedForBothLanguages();
+    }
+
+    public function test_the_search_cache_cannot_be_set_from_the_browser(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        $this->toursManager()->set('tourSearchCache', ['summer|1' => [
+            'options' => ['viator:FAKE' => 'Viator · Fake'],
+            'contents' => ['viator:FAKE' => ['title' => 'Fake', 'url' => 'https://evil.example/']],
+            'failed' => false,
+        ]]);
     }
 
     public function test_adding_skips_a_tour_that_is_already_chosen(): void
@@ -419,7 +443,7 @@ class ToursRelationManagerTest extends TestCase
 
     public function test_deleting_a_tour_updates_alerts_and_pushes(): void
     {
-        $tours = collect(range(1, 4))->map(fn (int $position): PlaceTour => $this->tour(['position' => $position, 'status_de' => 'active']));
+        $tours = collect(range(1, 4))->map(fn (int $position): PlaceTour => $this->tour(['position' => $position, 'status_de' => 'active'], linkable: true));
 
         $this->toursManager()
             ->set('activeTab', 'summer')
@@ -518,9 +542,11 @@ class ToursRelationManagerTest extends TestCase
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function tour(array $attributes = []): PlaceTour
+    private function tour(array $attributes = [], bool $linkable = false): PlaceTour
     {
-        return PlaceTour::factory()->create(['place_id' => $this->place->id] + $attributes);
+        $factory = $linkable ? PlaceTour::factory()->linkable() : PlaceTour::factory();
+
+        return $factory->create(['place_id' => $this->place->id] + $attributes);
     }
 
     /**
