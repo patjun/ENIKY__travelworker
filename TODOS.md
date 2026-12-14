@@ -40,6 +40,18 @@
 
 ## WordPress
 
+### Partnerseite im Cache leeren, wenn eine Übersetzung veröffentlicht wird
+
+**What:** Beim Veröffentlichen einer Seite mit MultilingualPress-Verknüpfung auch den WP-Rocket-Cache der verknüpften Seite auf der anderen Site leeren.
+
+**Why:** Sonst fehlt auf der schon veröffentlichten Seite das hreflang zur neuen Übersetzung, bis Rocket den Cache von selbst erneuert (bis zu 10 h). Gefunden bei der Abnahme B8 (14.12.2026): DE-Herbstseite ohne `en-GB`, weil sie gecacht wurde, als die EN-Seite noch Entwurf war.
+
+**Context:** Betrifft alle Beitragstypen, nicht nur `reisezeit`; vorhandenes Verhalten von MultilingualPress zusammen mit WP Rocket. Einstieg: `transition_post_status` → verknüpfte Seiten über `ContentRelations::relations()` → `switch_to_blog()` + `rocket_clean_post()`.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** keine
+
 ### Weiterleitung alter Reisezeit-URLs nach Kategorie-Wechsel
 
 **What:** Wenn eniky-travel beim Push die Kategorie einer Reisezeit-Seite nachzieht (D36), den alten Pfad an der Seite merken und per 301 auf die neue URL weiterleiten.

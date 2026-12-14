@@ -99,6 +99,8 @@ php8.3 artisan travel:push {key?}             # an WordPress senden
 
 **Release-Reihenfolge:** Nach jeder Berechnung mit Status „OK“ oder „Freigegeben“ pusht Travelworker automatisch an `WORDPRESS_DE_API_URL/places/{key}` und, wenn `WORDPRESS_EN_*` gesetzt ist, an `WORDPRESS_EN_API_URL/places/{key}` (je Sprache mit eigenem Kategorie-Slug; eine nicht konfigurierte Sprache wird übersprungen). Dieser Endpunkt kommt mit dem Reisezeit-Modul des Plugins (Teil B). Bis das Plugin live ist, schlägt jeder Push mit `404` fehl und meldet sich in der Glocke. Daten werden dabei nicht verloren, sie gehen beim nächsten Push mit. Deshalb live erst Klimadaten abrufen, wenn das Plugin-Modul ausgerollt ist.
 
+**Nach dem Plugin-Update** (Attraction Manager, eniky-travel) auf beiden Sites den WP-Rocket-Cache komplett leeren, inklusive verkleinerter CSS/JS-Dateien („Cache leeren“ in der Admin-Leiste je Site). Sonst liefert Rocket noch die alte `reisezeit.css` aus (bei der Abnahme B8 am 14.12.2026 lokal so passiert).
+
 **Lokal** laufen Queue und Scheduler nicht von selbst. Zum Testen in zwei Terminals im Projektordner `php artisan queue:listen` und `php artisan schedule:work` starten; sonst bleibt ein Abruf auf „Abgeschickt“ stehen.
 
 ## Nach einem Deploy prüfen
