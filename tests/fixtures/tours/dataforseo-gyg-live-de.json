@@ -1,0 +1,88 @@
+{
+  "version": "0.1.20261210",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "time": "1.2436 sec.",
+  "cost": 0.00015,
+  "tasks_count": 1,
+  "tasks_error": 0,
+  "tasks": [
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "time": "0.9293 sec.",
+      "cost": 0.00015,
+      "result_count": 1,
+      "path": [
+        "v3",
+        "on_page",
+        "instant_pages"
+      ],
+      "data": {
+        "api": "on_page",
+        "function": "instant_pages",
+        "url": "https://www.getyourguide.de/berlin-l17/berlin-bootstour-spreefahrt-mit-ausblicken-auf-sehenswurdigkeiten-t1284996/",
+        "enable_javascript": false
+      },
+      "result": [
+        {
+          "crawl_progress": "finished",
+          "crawl_status": null,
+          "crawl_gateway_address": "168.119.141.170",
+          "items_count": 1,
+          "items": [
+            {
+              "resource_type": "html",
+              "status_code": 200,
+              "location": null,
+              "url": "https://www.getyourguide.com/de-de/berlin-l17/berlin-bootstour-spreefahrt-mit-ausblicken-auf-sehenswurdigkeiten-t1284996/",
+              "meta": {
+                "title": "Berlin: Spree-Bootstour im Stadtzentrum mit Guide vor Ort DE/EN – 2026 (verifizierte Bewertungen)",
+                "canonical": "https://www.getyourguide.com/de-de/berlin-l17/berlin-bootstour-spreefahrt-mit-ausblicken-auf-sehenswurdigkeiten-t1284996/",
+                "social_media_tags": {
+                  "al:ios:url": "gyg://tours/1284996/?utm_source=facebook",
+                  "al:ios:app_store_id": "705079381",
+                  "al:ios:app_name": "GetYourGuide",
+                  "al:android:url": "gyg://tours/1284996/?utm_source=facebook",
+                  "al:android:package": "com.getyourguide.android",
+                  "al:android:app_name": "GetYourGuide",
+                  "og:type": "product",
+                  "og:site_name": "GetYourGuide",
+                  "twitter:card": "summary_large_image",
+                  "twitter:site": "@GetYourGuide",
+                  "twitter:creator": "@GetYourGuide",
+                  "og:title": "Berlin: Spree-Bootstour im Stadtzentrum mit Guide vor Ort DE/EN | GetYourGuide",
+                  "og:description": "Fahren Sie eine Stunde lang auf der Spree, direkt gegenüber dem Berliner Dom. Echte Guides erzählen live die Geschichten Berlins auf Englisch und Deutsch. An Bord: eine beheizte Lounge, ein offenes Oberdeck und eine Bar.",
+                  "og:url": "https://www.getyourguide.com/de-de/berlin-l17/berlin-bootstour-spreefahrt-mit-ausblicken-auf-sehenswurdigkeiten-t1284996/",
+                  "og:image": "https://cdn.getyourguide.com/img/tour/eb1af7b1ca35abd6d41f97467dda2c5c1725c75acbc982e0f97898fa43e91ed5.png/148.jpg",
+                  "og:image:height": "630",
+                  "og:image:width": "1200",
+                  "og:locale": "de-DE",
+                  "og:locale:alternate": "ar",
+                  "product:price:amount": "18.06",
+                  "og:price:standard_amount": "21",
+                  "product:price:currency": "EUR",
+                  "og:brand": "Berlin Boat Tours",
+                  "og:availability": "instock"
+                }
+              },
+              "fetch_time": "2026-12-12 21:25:16 +00:00",
+              "checks": {
+                "is_redirect": false,
+                "is_4xx_code": false,
+                "is_5xx_code": false,
+                "is_broken": false,
+                "canonical": true,
+                "has_meta_refresh_redirect": false
+              },
+              "size": 1689145,
+              "server": "cloudflare",
+              "media_type": "text/html"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

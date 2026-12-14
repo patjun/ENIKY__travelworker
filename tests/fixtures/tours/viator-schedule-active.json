@@ -1,0 +1,27 @@
+{
+  "productCode": "245539P11",
+  "currency": "EUR",
+  "summary": {
+    "fromPrice": 40.0
+  },
+  "bookableItems": [
+    {
+      "productOptionCode": "TG1",
+      "seasons": [
+        {
+          "startDate": "2027-03-31",
+          "endDate": "2027-10-01"
+        }
+      ]
+    },
+    {
+      "productOptionCode": "TG2",
+      "seasons": [
+        {
+          "startDate": "2027-04-01",
+          "endDate": "2027-10-02"
+        }
+      ]
+    }
+  ]
+}

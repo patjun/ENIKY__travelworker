@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\TravelSeason;
+use App\Models\ClimateNormal;
+use App\Models\Country;
+use App\Models\Place;
+use App\Services\ResearchPromptBuilder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ResearchPromptBuilderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function korfu(bool $withSea = true): Place
+    {
+        return Place::factory()->create([
+            'key' => 'korfu',
+            'name_de' => 'Korfu',
+            'name_en' => 'Corfu',
+            'country_id' => Country::factory()->create(['name_de' => 'Griechenland', 'name_en' => 'Greece']),
+            'sea_lat' => $withSea ? 39.6 : null,
+            'sea_lon' => $withSea ? 19.95 : null,
+        ]);
+    }
+
+    /**
+     * @param  list<int>  $months
+     */
+    private function withClimate(Place $place, array $months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], ?float $sea = 16.1): void
+    {
+        foreach ($months as $month) {
+            $place->climateNormals()->create([
+                'period' => ClimateNormal::PERIOD_RECENT, 'month' => $month, 'year_from' => 2022, 'year_to' => 2026,
+                'temp_max' => 12.6, 'temp_min' => 9.0, 'precip_mm' => 184.2, 'rain_days' => 15.4, 'sea_temp' => $sea, 'missing_years' => [],
+            ]);
+            $place->climateNormals()->create([
+                'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => $month, 'year_from' => 1991, 'year_to' => 2020,
+                'temp_max' => 11.7, 'temp_min' => 8.2, 'precip_mm' => 143.0, 'rain_days' => 13.0, 'sea_temp' => $sea === null ? null : 15.4, 'missing_years' => [],
+            ]);
+        }
+    }
+
+    private function build(Place $place, string $language = 'de', ?array $seasons = null, int $year = 2027): string
+    {
+        return app(ResearchPromptBuilder::class)->build($place->fresh(), $language, $seasons ?? TravelSeason::cases(), $year);
+    }
+
+    public function test_prompt_names_place_country_language_pages_and_year(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('- Ort: Korfu', $prompt);
+        $this->assertStringContainsString('- Land: Griechenland', $prompt);
+        $this->assertStringContainsString('- Sprache der Seite: DE', $prompt);
+        $this->assertStringContainsString('- Seiten: Übersicht, Frühling, Sommer, Herbst, Winter', $prompt);
+        $this->assertStringContainsString('- Reisejahr: 2027', $prompt);
+    }
+
+    public function test_english_prompt_uses_the_english_names(): void
+    {
+        $prompt = $this->build($this->korfu(), 'en');
+
+        $this->assertStringContainsString('- Ort: Corfu', $prompt);
+        $this->assertStringContainsString('- Land: Greece', $prompt);
+        $this->assertStringContainsString('- Sprache der Seite: EN', $prompt);
+    }
+
+    public function test_climate_values_are_listed_per_month_with_both_periods(): void
+    {
+        $place = $this->korfu();
+        $this->withClimate($place);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('| Januar | 12,6 (11,7) | 9,0 (8,2) | 16,1 (15,4) | 184 (143) | 15 (13) |', $prompt);
+        $this->assertStringContainsString('Erste Zahl: Mittel 2022–2026, in Klammern: Mittel 1991–2020', $prompt);
+        $this->assertStringNotContainsString('Fehlende Klimawerte', $prompt);
+        $this->assertStringContainsString("Ausnahme Klimawerte: Temperaturen (Luft und Wasser), Niederschlag und\n   Regentage aus der Tabelle oben gelten als belegt.", $prompt);
+    }
+
+    public function test_without_sea_point_there_is_no_water_column_and_nothing_is_reported_missing(): void
+    {
+        $place = $this->korfu(withSea: false);
+        $this->withClimate($place, sea: null);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('| Monat | Tag °C | Nacht °C | Niederschlag mm | Regentage |', $prompt);
+        $this->assertStringNotContainsString('Fehlende Klimawerte', $prompt);
+    }
+
+    public function test_missing_climate_values_are_named_and_asked_for_first(): void
+    {
+        $place = $this->korfu();
+        $this->withClimate($place, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], null);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('Fehlende Klimawerte: Dezember (alle Werte); Januar–November: Wasser', $prompt);
+        $this->assertStringContainsString('Frage zuerst nach den fehlenden Klimawerten', $prompt);
+        $this->assertStringContainsString('| Dezember | – | – | – | – | – |', $prompt);
+    }
+
+    public function test_without_any_climate_data_the_prompt_asks_for_it_instead_of_a_table(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Klimawerte: keine vorhanden.', $prompt);
+        $this->assertStringContainsString('Frage zuerst nach den fehlenden Klimawerten', $prompt);
+        $this->assertStringNotContainsString('| Monat |', $prompt);
+    }
+
+    public function test_existing_ratings_and_events_are_handed_over_for_checking(): void
+    {
+        $place = $this->korfu();
+        $place->months()->create(['month' => 6, 'rating_weather' => 'green', 'rating_swim' => 'yellow', 'crowds' => 'mittel']);
+        $place->events()->create(['date_start' => '2027-04-18', 'date_end' => '2027-04-20', 'title_de' => 'Orthodoxe Ostern', 'title_en' => 'Orthodox Easter']);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('- Juni: Wetter grün, Baden gelb, Andrang mittel', $prompt);
+        $this->assertStringContainsString('- 18.04.2027–20.04.2027: Orthodoxe Ostern / Orthodox Easter', $prompt);
+        $this->assertStringContainsString('nur prüfen und ergänzen', $prompt);
+    }
+
+    public function test_only_the_chosen_pages_get_their_field_sections(): void
+    {
+        $overviewOnly = $this->build($this->korfu(), seasons: [TravelSeason::Overview]);
+
+        $this->assertStringContainsString('### B. Übersichtsseite', $overviewOnly);
+        $this->assertStringNotContainsString('### C. Jahreszeiten-Seiten', $overviewOnly);
+
+        $autumn = $this->build(Place::query()->first(), seasons: [TravelSeason::Autumn]);
+
+        $this->assertStringNotContainsString('### B. Übersichtsseite', $autumn);
+        $this->assertStringContainsString('### C. Jahreszeiten-Seiten: Herbst (September–November)', $autumn);
+    }
+
+    public function test_prompt_keeps_the_source_rule(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Jede Zahl braucht eine Quelle.', $prompt);
+        $this->assertStringContainsString('`et_verdict`', $prompt);
+    }
+}

@@ -1,0 +1,433 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ClimateMetric;
+use App\Enums\ClimateStatus;
+use App\Enums\Crowds;
+use App\Enums\TrafficLight;
+use App\Filament\Resources\PlaceResource;
+use App\Filament\Resources\PlaceResource\Pages\CreatePlace;
+use App\Filament\Resources\PlaceResource\Pages\EditPlace;
+use App\Filament\Resources\PlaceResource\RelationManagers\ClimateImportsRelationManager;
+use App\Filament\Resources\PlaceResource\RelationManagers\ClimateNormalsRelationManager;
+use App\Filament\Resources\PlaceResource\RelationManagers\ClimateReferencesRelationManager;
+use App\Filament\Resources\PlaceResource\RelationManagers\EventsRelationManager;
+use App\Filament\Resources\PlaceResource\RelationManagers\MonthsRelationManager;
+use App\Jobs\SubmitEra5Request;
+use App\Models\ClimateNormal;
+use App\Models\Country;
+use App\Models\Place;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PlaceResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validPlaceData(): array
+    {
+        return [
+            'key' => 'korfu',
+            'name_de' => 'Korfu',
+            'name_en' => 'Corfu',
+            'country_id' => Country::factory()->create()->id,
+            'timezone' => 'Europe/Athens',
+            'land_lat' => 39.62,
+            'land_lon' => 19.92,
+            'sea_lat' => 39.60,
+            'sea_lon' => 19.95,
+            'viator_destination_id' => '1234',
+            'viator_tags' => ['21972'],
+            'gyg_radius_km' => 20,
+            'wp_category_slug' => 'korfu',
+            'wp_category_slug_en' => 'corfu',
+        ];
+    }
+
+    public function test_unauthenticated_users_are_redirected_to_login(): void
+    {
+        $this->get(PlaceResource::getUrl('index'))->assertRedirect('/admin/login');
+    }
+
+    public function test_editor_can_render_list_create_and_edit_pages(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        $this->get(PlaceResource::getUrl('index'))->assertSuccessful();
+        $this->get(PlaceResource::getUrl('create'))->assertSuccessful();
+        $this->get(PlaceResource::getUrl('edit', ['record' => $place]))->assertSuccessful();
+    }
+
+    public function test_list_shows_whether_climate_data_exists(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        Place::factory()->create(['name_de' => 'Korfu']);
+        Place::factory()->create([
+            'name_de' => 'Lissabon',
+            'climate_status' => ClimateStatus::Review,
+            'climate_computed_at' => '2026-12-10 12:00:00',
+        ]);
+
+        $this->get(PlaceResource::getUrl('index'))
+            ->assertSuccessful()
+            ->assertSeeInOrder(['Korfu', 'Keine Daten'])
+            ->assertSeeInOrder(['Lissabon', 'Prüfen', '10.12.2026']);
+    }
+
+    public function test_edit_page_shows_climate_status_and_notes(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create([
+            'climate_status' => ClimateStatus::Review,
+            'climate_notes' => ['Keine Referenzwerte hinterlegt.'],
+            'climate_computed_at' => '2026-12-10 12:00:00',
+        ]);
+
+        $this->get(PlaceResource::getUrl('edit', ['record' => $place]))
+            ->assertSuccessful()
+            ->assertSee('Prüfen')
+            ->assertSee('Keine Referenzwerte hinterlegt.')
+            ->assertSee('10.12.2026');
+    }
+
+    public function test_climate_normals_are_listed_per_period_and_month(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+        $reference = $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 7, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 26.3, 'temp_min' => 22.4, 'precip_mm' => 10.7, 'rain_days' => 2, 'missing_years' => [],
+        ]);
+        $recent = $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_RECENT, 'month' => 7, 'year_from' => 2022, 'year_to' => 2026,
+            'temp_max' => 28.7, 'temp_min' => 23.8, 'precip_mm' => 4.7, 'rain_days' => 1, 'missing_years' => [],
+        ]);
+
+        Livewire::test(ClimateNormalsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])
+            ->assertCanSeeTableRecords([$reference, $recent])
+            ->assertSee('Juli')
+            ->assertSee('2022–2026')
+            ->assertSee('28.7');
+    }
+
+    public function test_editor_can_release_climate_data_in_review(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['climate_status' => ClimateStatus::Review]);
+        $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 8, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 27.1, 'temp_min' => 23.2, 'precip_mm' => 18.5, 'rain_days' => 2, 'missing_years' => [],
+        ]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionVisible('releaseClimate')
+            ->callAction('releaseClimate');
+
+        $this->assertSame(ClimateStatus::Released, $place->refresh()->climate_status);
+        $this->assertSame(3, $place->climateReferences()->count());
+    }
+
+    public function test_release_is_hidden_unless_status_is_review(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['climate_status' => ClimateStatus::Ok]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionHidden('releaseClimate');
+    }
+
+    public function test_editor_can_start_a_climate_fetch_once(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('fetchClimate');
+
+        $this->assertSame(1, $place->climateImports()->count());
+        Queue::assertPushed(SubmitEra5Request::class, 1);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionDisabled('fetchClimate');
+    }
+
+    public function test_recompute_is_offered_once_daily_values_exist(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionHidden('recomputeClimate');
+
+        $place->climateDays()->create(['date' => '2025-01-15', 'temp_max' => 12.0, 'temp_min' => 10.0, 'precip_mm' => 0.0]);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('recomputeClimate');
+
+        $this->assertSame(ClimateStatus::Review, $place->refresh()->climate_status);
+        $this->assertNotNull($place->climate_computed_at);
+    }
+
+    public function test_climate_imports_are_listed_with_status_and_error(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+        $import = $place->climateImports()->create([
+            'batch_id' => 'batch-1', 'target' => 'sea', 'dataset' => 'reanalysis-era5-single-levels-timeseries',
+            'variables' => ['sea_surface_temperature'], 'date_from' => '1990-12-31', 'date_to' => '2026-12-01',
+            'status' => 'failed', 'error' => 'Zeitüberschreitung',
+        ]);
+
+        Livewire::test(ClimateImportsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])
+            ->assertCanSeeTableRecords([$import])
+            ->assertSee('Meer')
+            ->assertSee('Zeitüberschreitung')
+            ->assertSee('31.12.1990');
+    }
+
+    public function test_author_cannot_see_places(): void
+    {
+        $this->actingAs($this->createUserWithRole('author'));
+
+        $this->get(PlaceResource::getUrl('index'))->assertForbidden();
+    }
+
+    public function test_editor_cannot_delete_but_admin_can(): void
+    {
+        $place = Place::factory()->create();
+
+        $this->actingAs($this->createUserWithRole('editor'));
+        $this->assertFalse(PlaceResource::canDelete($place));
+
+        $this->actingAs($this->createUserWithRole('admin'));
+        $this->assertTrue(PlaceResource::canDelete($place));
+    }
+
+    public function test_admin_can_create_a_place_with_all_fields(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $data = $this->validPlaceData();
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $place = Place::where('key', 'korfu')->firstOrFail();
+        $this->assertSame('Europe/Athens', $place->timezone);
+        $this->assertSame(['21972'], $place->viator_tags);
+        $this->assertEqualsWithDelta(39.60, $place->sea_lat, 0.0001);
+        $this->assertSame(20, $place->gyg_radius_km);
+        $this->assertSame('corfu', $place->wp_category_slug_en);
+    }
+
+    public function test_place_without_sea_coordinate_is_valid(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $data = array_merge($this->validPlaceData(), ['sea_lat' => null, 'sea_lon' => null]);
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(Place::where('key', 'korfu')->firstOrFail()->sea_lat);
+    }
+
+    public function test_sea_coordinate_needs_both_latitude_and_longitude(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $data = array_merge($this->validPlaceData(), ['sea_lon' => null]);
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasFormErrors(['sea_lon']);
+    }
+
+    public function test_create_validates_key_timezone_and_coordinates(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $data = array_merge($this->validPlaceData(), [
+            'key' => 'Korfu Insel',
+            'timezone' => 'Mars/Olympus',
+            'land_lat' => 91,
+            'land_lon' => -181,
+        ]);
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasFormErrors(['key', 'timezone', 'land_lat', 'land_lon']);
+    }
+
+    public function test_category_slugs_must_be_lowercase_letters_digits_and_hyphens(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $data = array_merge($this->validPlaceData(), ['wp_category_slug' => 'Korfu Stadt', 'wp_category_slug_en' => 'corfu/town']);
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasFormErrors(['wp_category_slug', 'wp_category_slug_en']);
+    }
+
+    public function test_key_must_be_unique(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        Place::factory()->create(['key' => 'korfu']);
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($this->validPlaceData())
+            ->call('create')
+            ->assertHasFormErrors(['key' => 'unique']);
+    }
+
+    public function test_editing_keeps_the_own_key_valid(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create(['key' => 'korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->fillForm(['name_de' => 'Kerkyra'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Kerkyra', $place->refresh()->name_de);
+    }
+
+    public function test_month_rating_can_be_added_once_per_month(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create();
+
+        $component = Livewire::test(MonthsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ]);
+
+        $component->callTableAction('create', data: [
+            'month' => 10,
+            'rating_weather' => TrafficLight::Yellow->value,
+            'rating_swim' => TrafficLight::Yellow->value,
+            'crowds' => Crowds::Quiet->value,
+        ])->assertHasNoTableActionErrors();
+
+        $component->callTableAction('create', data: [
+            'month' => 10,
+            'rating_weather' => TrafficLight::Green->value,
+            'rating_swim' => TrafficLight::Red->value,
+            'crowds' => Crowds::Busy->value,
+        ])->assertHasTableActionErrors(['month' => 'unique']);
+
+        $month = $place->months()->sole();
+        $this->assertSame(TrafficLight::Yellow, $month->rating_weather);
+        $this->assertSame(Crowds::Quiet, $month->crowds);
+    }
+
+    public function test_event_end_must_not_be_before_start(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create();
+
+        Livewire::test(EventsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])->callTableAction('create', data: [
+            'date_start' => '2027-05-02',
+            'date_end' => '2027-05-01',
+            'title_de' => 'Orthodoxes Ostern',
+            'title_en' => 'Orthodox Easter',
+        ])->assertHasTableActionErrors(['date_end']);
+
+        $this->assertSame(0, $place->events()->count());
+    }
+
+    public function test_event_month_follows_the_start_date(): void
+    {
+        $place = Place::factory()->create();
+
+        $event = $place->events()->create([
+            'date_start' => '2027-05-02',
+            'date_end' => '2027-05-02',
+            'title_de' => 'Orthodoxes Ostern',
+            'title_en' => 'Orthodox Easter',
+        ]);
+
+        $this->assertSame(5, $event->month());
+    }
+
+    public function test_climate_reference_can_be_added(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create();
+
+        Livewire::test(ClimateReferencesRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])->callTableAction('create', data: [
+            'month' => 8,
+            'metric' => ClimateMetric::TempMax->value,
+            'value' => 32.6,
+            'source' => 'Prompt, Korfu 1991–2020',
+        ])->assertHasNoTableActionErrors();
+
+        $reference = $place->climateReferences()->sole();
+        $this->assertSame(ClimateMetric::TempMax, $reference->metric);
+        $this->assertEqualsWithDelta(32.6, $reference->value, 0.001);
+    }
+
+    public function test_editor_gets_the_research_prompt_for_the_chosen_language_and_pages(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['name_de' => 'Korfu', 'name_en' => 'Corfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->assertSee('- Ort: Korfu')
+            ->assertSee('- Seiten: Übersicht, Frühling, Sommer, Herbst, Winter')
+            ->assertSee('- Reisejahr: '.(now()->year + 1))
+            ->setActionData(['language' => 'en', 'year' => 2028])
+            ->set('mountedActionsData.0.seasons', ['autumn'])
+            ->assertSee('- Ort: Corfu')
+            ->assertSee('- Seiten: Herbst')
+            ->assertSee('- Reisejahr: 2028')
+            ->assertSee('Kopieren');
+    }
+
+    public function test_research_prompt_survives_an_empty_page_selection_and_year(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['name_de' => 'Korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->set('mountedActionsData.0.seasons', [])
+            ->setActionData(['year' => ''])
+            ->assertHasNoActionErrors()
+            ->assertSee('- Ort: Korfu')
+            ->assertSee('- Reisejahr: '.(now()->year + 1));
+    }
+}

@@ -1,0 +1,163 @@
+{
+  "status": "ACTIVE",
+  "productCode": "245539P11",
+  "language": "en",
+  "createdAt": "2020-03-05T22:03:54.055922Z",
+  "lastUpdatedAt": "2026-12-08T17:44:11Z",
+  "title": "Corfu Town: Dark Myths and Legends Tour",
+  "description": "Immerse yourself in Corfu's ancient myths and intriguing local legends.\nWander through the enchanting historic center where dark tales come to life. Experience ",
+  "images": [
+    {
+      "imageSource": "SUPPLIER_PROVIDED",
+      "caption": "",
+      "isCover": true,
+      "variants": [
+        {
+          "height": 446,
+          "width": 674,
+          "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-674x446/0d/09/be/f8.jpg"
+        },
+        {
+          "height": 480,
+          "width": 720,
+          "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/0d/09/be/f8.jpg"
+        },
+        {
+          "height": 75,
+          "width": 75,
+          "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-75x75/0d/09/be/f8.jpg"
+        }
+      ]
+    },
+    {
+      "imageSource": "SUPPLIER_PROVIDED",
+      "caption": "",
+      "isCover": false,
+      "variants": [
+        {
+          "height": 446,
+          "width": 674,
+          "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-674x446/0d/09/be/fb.jpg"
+        },
+        {
+          "height": 480,
+          "width": 720,
+          "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/0d/09/be/fb.jpg"
+        },
+        {
+          "height": 75,
+          "width": 75,
+          "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-75x75/0d/09/be/fb.jpg"
+        }
+      ]
+    }
+  ],
+  "reviews": {
+    "sources": [
+      {
+        "provider": "VIATOR",
+        "reviewCounts": [
+          {
+            "rating": 1.0,
+            "count": 0
+          },
+          {
+            "rating": 2.0,
+            "count": 0
+          },
+          {
+            "rating": 3.0,
+            "count": 0
+          },
+          {
+            "rating": 4.0,
+            "count": 0
+          },
+          {
+            "rating": 5.0,
+            "count": 6
+          }
+        ],
+        "totalCount": 6,
+        "averageRating": 5.0
+      },
+      {
+        "provider": "TRIPADVISOR",
+        "reviewCounts": [
+          {
+            "rating": 1.0,
+            "count": 0
+          },
+          {
+            "rating": 2.0,
+            "count": 0
+          },
+          {
+            "rating": 3.0,
+            "count": 0
+          },
+          {
+            "rating": 4.0,
+            "count": 0
+          },
+          {
+            "rating": 5.0,
+            "count": 30
+          }
+        ],
+        "totalCount": 30,
+        "averageRating": 5.0
+      }
+    ],
+    "reviewCountTotals": [
+      {
+        "rating": 1.0,
+        "count": 0
+      },
+      {
+        "rating": 2.0,
+        "count": 0
+      },
+      {
+        "rating": 3.0,
+        "count": 0
+      },
+      {
+        "rating": 4.0,
+        "count": 0
+      },
+      {
+        "rating": 5.0,
+        "count": 36
+      }
+    ],
+    "totalReviews": 36,
+    "combinedAverageRating": 5.0
+  },
+  "itinerary": {
+    "itineraryType": "STANDARD",
+    "duration": {
+      "fixedDurationInMinutes": 120
+    }
+  },
+  "productUrl": "https://shop.live.rc.viator.com/tours/Corfu/Corfu-Town-Traditions-and-Traditional-Products-Experience/d4279-245539P11?mcid=00000&pid=P00000000&medium=api&api_version=2.0",
+  "destinations": [
+    {
+      "ref": "4279",
+      "primary": true
+    }
+  ],
+  "tags": [
+    11938,
+    12029,
+    12046,
+    21972,
+    367663,
+    12028,
+    21860
+  ],
+  "translationInfo": {
+    "containsMachineTranslatedText": false,
+    "translationSource": "ORIGINAL"
+  }
+}
