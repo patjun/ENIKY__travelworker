@@ -7,14 +7,15 @@ use App\Models\ClimateImport;
 use App\Models\Place;
 use App\Services\ClimateDataService;
 use App\Services\ClimateNotifier;
-use App\Services\PlacePushService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
  * Computes the climate normals of a place after all imports of a batch are done and reports the result.
+ *
+ * Ok or released data is sent to WordPress by one queued PushPlaceToWordPress job per language, which only sends
+ * a changed JSON and reports its own failure, so a slow WordPress cannot exceed this job's timeout (review R5).
  */
 class ComputeClimateNormals implements ShouldQueue
 {
@@ -26,7 +27,7 @@ class ComputeClimateNormals implements ShouldQueue
 
     public function __construct(public int $placeId, public string $batchId) {}
 
-    public function handle(ClimateDataService $climateData, ClimateNotifier $notifier, PlacePushService $pushService): void
+    public function handle(ClimateDataService $climateData, ClimateNotifier $notifier): void
     {
         $place = Place::find($this->placeId);
 
@@ -74,26 +75,7 @@ class ComputeClimateNormals implements ShouldQueue
             $triggeredBy,
         );
 
-        $this->pushIfChanged($place, $pushService, $notifier, $triggeredBy);
-    }
-
-    /**
-     * Sends ok or released data to WordPress when the JSON changed; a failure is reported but keeps the status (review R5).
-     */
-    private function pushIfChanged(Place $place, PlacePushService $pushService, ClimateNotifier $notifier, ?int $triggeredBy): void
-    {
-        try {
-            $pushService->push($place, onlyIfChanged: true);
-        } catch (Throwable $exception) {
-            Log::error("Travel season push failed for {$place->key}", ['error' => $exception->getMessage()]);
-
-            $notifier->notify(
-                "Klimadaten für {$place->name_de}: Senden an WordPress fehlgeschlagen",
-                $exception->getMessage(),
-                'danger',
-                $triggeredBy,
-            );
-        }
+        PushPlaceToWordPress::dispatchDelayedForAllLanguages($place);
     }
 
     public function failed(?Throwable $exception): void

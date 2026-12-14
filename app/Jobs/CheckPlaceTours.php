@@ -34,15 +34,16 @@ class CheckPlaceTours implements ShouldQueue
 
     public bool $deleteWhenMissingModels = true;
 
+    private bool $pushDispatched = false;
+
     public function __construct(public Place $place, public string $language) {}
 
     public function handle(TourCheckService $checker, TourAlertService $alerts): void
     {
         $tours = $this->place->tours()->get();
-        $changed = false;
 
         foreach ($tours->where('entry', TourEntry::Api) as $tour) {
-            $changed = $this->checkTour($checker, $tour) || $changed;
+            $this->checkTour($checker, $tour);
         }
 
         foreach ($this->dueManualTours($checker, $tours)->values() as $index => $tour) {
@@ -50,14 +51,10 @@ class CheckPlaceTours implements ShouldQueue
                 Sleep::for(self::MANUAL_PAUSE_SECONDS)->seconds();
             }
 
-            $changed = $this->checkTour($checker, $tour) || $changed;
+            $this->checkTour($checker, $tour);
         }
 
         $alerts->update($this->place, $this->language);
-
-        if ($changed) {
-            PushPlaceToWordPress::dispatchDelayed($this->place, $this->language);
-        }
     }
 
     /**
@@ -74,16 +71,25 @@ class CheckPlaceTours implements ShouldQueue
             ->take(self::MANUAL_BUDGET);
     }
 
-    private function checkTour(TourCheckService $checker, PlaceTour $tour): bool
+    /**
+     * Checks one tour and queues the push right after the first change, because the new status is already saved:
+     * a later timeout or failure must not leave the page stale (the next night sees no change any more).
+     */
+    private function checkTour(TourCheckService $checker, PlaceTour $tour): void
     {
         try {
-            return $checker->check($tour, $this->language);
+            $changed = $checker->check($tour, $this->language);
         } catch (Throwable $exception) {
             Log::warning("Tour check failed for {$this->place->key} {$tour->provider->value} {$tour->product_code} ({$this->language})", [
                 'error' => $exception->getMessage(),
             ]);
 
-            return false;
+            return;
+        }
+
+        if ($changed && ! $this->pushDispatched) {
+            PushPlaceToWordPress::dispatchDelayed($this->place, $this->language);
+            $this->pushDispatched = true;
         }
     }
 }

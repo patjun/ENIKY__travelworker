@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ClimateStatus;
 use App\Filament\Resources\PlaceResource\Pages\EditPlace;
 use App\Jobs\ComputeClimateNormals;
+use App\Jobs\PushPlaceToWordPress;
 use App\Models\ClimateDay;
 use App\Models\Place;
 use App\Services\PlacePushService;
@@ -14,7 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -120,6 +121,21 @@ class PlacePushTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_computation_queues_one_push_per_language_instead_of_sending_synchronously(): void
+    {
+        Queue::fake([PushPlaceToWordPress::class]);
+        $place = $this->completeKorfu();
+        $this->fakeWordPress();
+
+        ComputeClimateNormals::dispatchSync($place->id, 'batch-1');
+
+        $this->assertSame(ClimateStatus::Ok, $place->refresh()->climate_status);
+        Http::assertNothingSent();
+        Queue::assertPushed(PushPlaceToWordPress::class, 2);
+        Queue::assertPushed(PushPlaceToWordPress::class, fn (PushPlaceToWordPress $job): bool => $job->place->is($place) && $job->language === 'de');
+        Queue::assertPushed(PushPlaceToWordPress::class, fn (PushPlaceToWordPress $job): bool => $job->place->is($place) && $job->language === 'en');
+    }
+
     public function test_computation_pushes_automatically_only_when_the_json_changed(): void
     {
         $place = $this->completeKorfu();
@@ -135,6 +151,7 @@ class PlacePushTest extends TestCase
 
     public function test_computation_in_review_does_not_push(): void
     {
+        Queue::fake([PushPlaceToWordPress::class]);
         $place = $this->korfu();
         $this->fakeWordPress();
 
@@ -142,20 +159,32 @@ class PlacePushTest extends TestCase
 
         $this->assertSame(ClimateStatus::Review, $place->refresh()->climate_status);
         Http::assertNothingSent();
+        Queue::assertNotPushed(PushPlaceToWordPress::class);
     }
 
-    public function test_failed_automatic_push_notifies_and_logs(): void
+    public function test_failed_automatic_push_is_reported_by_the_push_job_and_keeps_the_climate_status(): void
     {
+        Queue::fake([PushPlaceToWordPress::class]);
         $editor = $this->createUserWithRole('editor');
         $place = $this->completeKorfu();
         $this->fakeWordPress(403);
-        Log::spy();
 
         ComputeClimateNormals::dispatchSync($place->id, 'batch-1');
 
-        $this->assertNull($place->refresh()->pushed_at_de);
+        $job = Queue::pushed(PushPlaceToWordPress::class, fn (PushPlaceToWordPress $job): bool => $job->language === 'de')->sole();
+
+        try {
+            $job->handle(app(PlacePushService::class));
+            $this->fail('The push should have failed.');
+        } catch (RequestException $exception) {
+            $job->failed($exception);
+        }
+
+        $place->refresh();
+        $this->assertSame(ClimateStatus::Ok, $place->climate_status);
+        $this->assertNull($place->pushed_at_de);
         $this->assertTrue($editor->notifications()->get()->contains(fn ($notification): bool => str_contains($notification->data['title'], 'WordPress')));
-        Log::shouldHaveReceived('error')->withArgs(fn (string $message): bool => str_contains($message, 'korfu'))->atLeast()->once();
+        $this->assertFalse($editor->notifications()->get()->contains(fn ($notification): bool => str_contains($notification->data['title'], 'nicht berechnet')));
     }
 
     public function test_editor_can_view_the_json_and_send_it(): void

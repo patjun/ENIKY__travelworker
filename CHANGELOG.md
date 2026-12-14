@@ -34,6 +34,9 @@ Braucht Attraction Manager 1.9.0 und eniky-travel 1.1.0.
 - Saisondaten in den strukturierten Daten als volles Datum, Sonderzeichen korrekt kodiert.
 - Fehler beim Synchronisieren werden mit Grund gemeldet statt als gelöscht.
 - Abhängigkeiten mit Sicherheitsmeldungen aktualisiert.
+- Nach der Klimaberechnung wird je Sprache im Hintergrund an WordPress gesendet. Ein langsames WordPress führt nicht mehr zur falschen Meldung „konnten nicht berechnet werden“.
+- Ändert die nächtliche Tourprüfung etwas, wird der Push sofort eingeplant. Bricht die Prüfung danach ab, bleibt die Seite nicht veraltet.
+- Bricht die Verarbeitung eines Klimadaten-Abrufs ab, wird der Abruf als fehlgeschlagen markiert und gemeldet. Bisher hing er bis zur 48-Stunden-Zeitüberschreitung.
 
 ## [1.2.0] - 2026-04-27
 

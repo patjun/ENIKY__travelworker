@@ -11,6 +11,7 @@ use App\Services\ClimateFetchService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Downloads the result of a finished CDS job and stores its daily values.
@@ -48,5 +49,28 @@ class ProcessEra5Result implements ShouldQueue
         }
 
         $fetchService->finishBatchIfComplete($import->batch_id);
+    }
+
+    /**
+     * Fails an import the job left open (worker timeout, unexpected error), so the batch finishes and is reported
+     * instead of waiting for the 48-hour timeout. Final imports are kept.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $import = ClimateImport::find($this->importId);
+
+        if ($import === null) {
+            return;
+        }
+
+        $error = mb_substr('Verarbeitung abgebrochen: '.$exception?->getMessage(), 0, 2000);
+
+        foreach ([ClimateImport::STATUS_DOWNLOADING, ClimateImport::STATUS_DOWNLOADED] as $status) {
+            if ($import->transition($status, ClimateImport::STATUS_FAILED, ['error' => $error])) {
+                app(ClimateFetchService::class)->finishBatchIfComplete($import->batch_id);
+
+                return;
+            }
+        }
     }
 }

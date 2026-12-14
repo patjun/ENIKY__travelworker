@@ -8,6 +8,7 @@ use App\Jobs\PushPlaceToWordPress;
 use App\Models\Place;
 use App\Models\PlaceTour;
 use App\Models\User;
+use App\Services\Tours\TourAlertService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -60,6 +61,23 @@ class CheckPlaceToursTest extends TestCase
         Queue::assertPushed(PushPlaceToWordPress::class, fn (PushPlaceToWordPress $job): bool => $job->place->is($place)
             && $job->language === 'de'
             && $job->delay->equalTo(now()->addSeconds(30)));
+    }
+
+    public function test_a_failing_alert_update_still_dispatches_the_push_of_a_change(): void
+    {
+        $place = $this->korfu();
+        collect(['T1', 'T2'])->each(fn (string $code, int $index): PlaceTour => $this->tour($place, $code, $index + 1, ['status_de' => 'active']));
+        $this->fakeViator(unavailable: ['T1']);
+        $this->mock(TourAlertService::class)->shouldReceive('update')->andThrow(new RuntimeException('alert failure'));
+
+        try {
+            $this->runJob($place, 'de');
+            $this->fail('The alert failure should fail the job.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('alert failure', $exception->getMessage());
+        }
+
+        Queue::assertPushed(PushPlaceToWordPress::class, fn (PushPlaceToWordPress $job): bool => $job->place->is($place) && $job->language === 'de');
     }
 
     public function test_nothing_changed_dispatches_no_push(): void

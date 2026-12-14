@@ -10,12 +10,14 @@ use App\Models\ClimateImport;
 use App\Models\Place;
 use App\Models\User;
 use App\Services\CdsClient;
+use App\Services\ClimateDataService;
 use App\Services\ClimateFetchService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -172,6 +174,49 @@ class ClimateJobsTest extends TestCase
         $this->assertSame(1, $place->climateDays()->count());
         Http::assertSentCount(2);
         Queue::assertPushed(ComputeClimateNormals::class, 1);
+    }
+
+    public function test_an_unexpected_error_while_processing_fails_the_import_and_finishes_the_batch(): void
+    {
+        Queue::fake([ComputeClimateNormals::class]);
+        $place = $this->korfu(withSea: false);
+        $import = $this->submittedImport($place);
+        $zip = $this->landZip();
+        Http::fake([
+            self::CDS.'/retrieve/v1/jobs/job-1/results' => Http::response(['asset' => ['value' => [
+                'href' => 'https://objects.example.test/r.zip', 'file:size' => strlen($zip), 'file:checksum' => md5($zip),
+            ]]]),
+            'https://objects.example.test/r.zip' => Http::response($zip),
+        ]);
+        $this->mock(ClimateDataService::class)->shouldReceive('importDays')->andThrow(new RuntimeException('Speicher voll'));
+
+        try {
+            ProcessEra5Result::dispatchSync($import->id);
+            $this->fail('The unexpected error should fail the job.');
+        } catch (RuntimeException) {
+        }
+
+        $import->refresh();
+        $this->assertSame(ClimateImport::STATUS_FAILED, $import->status);
+        $this->assertStringContainsString('Speicher voll', (string) $import->error);
+        $this->assertStringContainsString('abgebrochen', (string) $import->error);
+        Queue::assertPushed(ComputeClimateNormals::class, 1);
+    }
+
+    public function test_a_failed_process_job_keeps_an_import_that_is_already_final(): void
+    {
+        Queue::fake([ComputeClimateNormals::class]);
+        $place = $this->korfu(withSea: false);
+        $import = $this->submittedImport($place);
+        $import->update(['status' => ClimateImport::STATUS_IMPORTED]);
+
+        (new ProcessEra5Result($import->id))->failed(new RuntimeException('worker timeout'));
+        (new ProcessEra5Result(999999))->failed(new RuntimeException('worker timeout'));
+
+        $import->refresh();
+        $this->assertSame(ClimateImport::STATUS_IMPORTED, $import->status);
+        $this->assertNull($import->error);
+        Queue::assertNotPushed(ComputeClimateNormals::class);
     }
 
     public function test_computation_waits_until_every_import_of_the_batch_is_done(): void
