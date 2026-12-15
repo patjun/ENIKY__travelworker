@@ -587,6 +587,17 @@ class AttractionResourceTest extends TestCase
         ]];
     }
 
+    public function test_map_zooms_with_ctrl_and_wheel_and_stays_below_overlays(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreateAttraction::class)
+            ->assertSee('event.ctrlKey || event.metaKey', false)
+            ->assertSee('Zum Zoomen Strg bzw. ⌘ gedrückt halten und scrollen', false)
+            ->assertFormFieldExists('map', fn ($field): bool => str_contains($field->getExtraStyle(), 'isolation: isolate')
+                && json_decode($field->getMapConfig(), true)['controls']['scrollWheelZoom'] === false);
+    }
+
     public function test_address_search_uses_english_name_and_fills_address_fields(): void
     {
         Http::fake(['nominatim.openstreetmap.org/*' => Http::response($this->fakeNominatimResult())]);
