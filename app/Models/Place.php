@@ -47,6 +47,16 @@ class Place extends Model
         'tour_alerts',
     ];
 
+    /**
+     * Every place starts with all twelve months, unrated.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (Place $place): void {
+            $place->months()->createMany(array_map(fn (int $month): array => ['month' => $month], range(1, 12)));
+        });
+    }
+
     protected function casts(): array
     {
         return [

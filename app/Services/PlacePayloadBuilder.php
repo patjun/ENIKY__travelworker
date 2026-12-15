@@ -54,7 +54,7 @@ class PlacePayloadBuilder
         }
 
         return $payload + [
-            'months' => $place->months->map(fn (PlaceMonth $month): array => [
+            'months' => $place->months->filter(fn (PlaceMonth $month): bool => $month->isRated())->map(fn (PlaceMonth $month): array => [
                 'month' => $month->month,
                 'rating_weather' => $month->rating_weather->value,
                 'rating_swim' => $month->rating_swim->value,

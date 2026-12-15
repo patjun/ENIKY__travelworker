@@ -6,6 +6,14 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.5.0] - 2026-12-15
+
+### Geändert
+
+- Jeder Ort hat alle 12 Monatsbewertungen. Neue Orte bekommen sie beim Anlegen, bestehende per Migration; vorhandene Bewertungen bleiben.
+- Wetter, Baden und Andrang werden direkt in der Liste gewählt und sofort gespeichert. Neu, Bearbeiten und Löschen entfallen.
+- Ein Monat darf noch unbewertet sein. An WordPress und in den Recherche-Prompt gehen nur Monate mit allen drei Werten.
+
 ## [1.4.1] - 2026-12-15
 
 ### Geändert

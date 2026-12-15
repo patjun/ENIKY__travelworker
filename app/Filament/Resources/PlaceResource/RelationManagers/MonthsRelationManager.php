@@ -4,15 +4,12 @@ namespace App\Filament\Resources\PlaceResource\RelationManagers;
 
 use App\Enums\Crowds;
 use App\Enums\TrafficLight;
-use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Validation\Rules\Unique;
 
 /**
- * Editorial traffic lights per month; each month can be rated once per place.
+ * Editorial traffic lights for all twelve months of a place, edited straight in the list.
  */
 class MonthsRelationManager extends RelationManager
 {
@@ -38,57 +35,31 @@ class MonthsRelationManager extends RelationManager
         return $months;
     }
 
-    public function form(Form $form): Form
-    {
-        return $form
-            ->schema([
-                Forms\Components\Select::make('month')
-                    ->label('Monat')
-                    ->options(self::monthOptions())
-                    ->required()
-                    ->unique(
-                        ignoreRecord: true,
-                        modifyRuleUsing: fn (Unique $rule, RelationManager $livewire): Unique => $rule->where('place_id', $livewire->getOwnerRecord()->getKey()),
-                    ),
-                Forms\Components\Select::make('rating_weather')
-                    ->label('Wetter')
-                    ->options(TrafficLight::options())
-                    ->required(),
-                Forms\Components\Select::make('rating_swim')
-                    ->label('Baden')
-                    ->options(TrafficLight::options())
-                    ->required(),
-                Forms\Components\Select::make('crowds')
-                    ->label('Andrang')
-                    ->options(Crowds::options())
-                    ->required(),
-            ]);
-    }
-
     public function table(Table $table): Table
     {
         return $table
+            ->description('Alle 12 Monate. Änderungen werden sofort gespeichert. Nur Monate mit allen drei Werten gehen an WordPress.')
             ->columns([
                 Tables\Columns\TextColumn::make('month')
                     ->label('Monat')
                     ->formatStateUsing(fn (int $state): string => self::monthOptions()[$state] ?? (string) $state),
-                Tables\Columns\TextColumn::make('rating_weather')
+                Tables\Columns\SelectColumn::make('rating_weather')
                     ->label('Wetter')
-                    ->formatStateUsing(fn (TrafficLight $state): string => $state->label()),
-                Tables\Columns\TextColumn::make('rating_swim')
+                    ->options(TrafficLight::options())
+                    ->placeholder('–')
+                    ->rules(['nullable']),
+                Tables\Columns\SelectColumn::make('rating_swim')
                     ->label('Baden')
-                    ->formatStateUsing(fn (TrafficLight $state): string => $state->label()),
-                Tables\Columns\TextColumn::make('crowds')
+                    ->options(TrafficLight::options())
+                    ->placeholder('–')
+                    ->rules(['nullable']),
+                Tables\Columns\SelectColumn::make('crowds')
                     ->label('Andrang')
-                    ->formatStateUsing(fn (Crowds $state): string => $state->label()),
+                    ->options(Crowds::options())
+                    ->placeholder('–')
+                    ->rules(['nullable']),
             ])
             ->defaultSort('month')
-            ->headerActions([
-                Tables\Actions\CreateAction::make(),
-            ])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
-            ]);
+            ->paginated(false);
     }
 }

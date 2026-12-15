@@ -38,7 +38,7 @@ class PlacePayloadBuilderTest extends TestCase
             'climate_computed_at' => '2027-01-10 08:00:00',
         ]);
 
-        $place->months()->create(['month' => 10, 'rating_weather' => 'yellow', 'rating_swim' => 'yellow', 'crowds' => 'ruhig']);
+        $place->months()->where('month', 10)->update(['rating_weather' => 'yellow', 'rating_swim' => 'yellow', 'crowds' => 'ruhig']);
         $place->events()->create(['date_start' => '2027-05-02', 'date_end' => '2027-05-02', 'title_de' => 'Orthodoxes Ostern', 'title_en' => null]);
         $place->climateNormals()->create([
             'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 1, 'year_from' => 1991, 'year_to' => 2020,
@@ -112,6 +112,16 @@ class PlacePayloadBuilderTest extends TestCase
 
         $place->update(['climate_status' => ClimateStatus::Released]);
         $this->assertSame('released', $builder->build($place, 'de')['climate']['plausibility']['status']);
+    }
+
+    public function test_only_fully_rated_months_are_sent(): void
+    {
+        $place = $this->korfu();
+        $place->months()->where('month', 11)->update(['rating_weather' => 'red', 'rating_swim' => null, 'crowds' => 'ruhig']);
+
+        $months = app(PlacePayloadBuilder::class)->build($place->refresh(), 'de')['months'];
+
+        $this->assertSame([10], array_column($months, 'month'));
     }
 
     public function test_place_without_sea_coordinate_has_null_sea_values(): void
