@@ -29,6 +29,14 @@ class PlaceMonth extends Model
         ];
     }
 
+    /**
+     * Weather, swimming and crowds are all set.
+     */
+    public function isRated(): bool
+    {
+        return $this->rating_weather !== null && $this->rating_swim !== null && $this->crowds !== null;
+    }
+
     public function place(): BelongsTo
     {
         return $this->belongsTo(Place::class);

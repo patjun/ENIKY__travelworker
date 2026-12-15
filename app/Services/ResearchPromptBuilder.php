@@ -55,7 +55,7 @@ class ResearchPromptBuilder
             'recentYears' => $this->years($recent),
             'referenceYears' => $this->years($reference) ?? '1991–2020',
             'missing' => $recent->isEmpty() ? null : $this->missing($metrics, $recent),
-            'ratings' => $place->months->map(fn (PlaceMonth $month): string => sprintf(
+            'ratings' => $place->months->filter(fn (PlaceMonth $month): bool => $month->isRated())->map(fn (PlaceMonth $month): string => sprintf(
                 '- %s: Wetter %s, Baden %s, Andrang %s',
                 self::MONTH_NAMES[$month->month],
                 strtolower($month->rating_weather->label()),

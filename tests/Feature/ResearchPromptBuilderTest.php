@@ -147,14 +147,23 @@ class ResearchPromptBuilderTest extends TestCase
     public function test_existing_ratings_and_events_are_handed_over_for_checking(): void
     {
         $place = $this->korfu();
-        $place->months()->create(['month' => 6, 'rating_weather' => 'green', 'rating_swim' => 'yellow', 'crowds' => 'mittel']);
+        $place->months()->where('month', 6)->update(['rating_weather' => 'green', 'rating_swim' => 'yellow', 'crowds' => 'mittel']);
+        $place->months()->where('month', 7)->update(['rating_weather' => 'green']);
         $place->events()->create(['date_start' => '2027-04-18', 'date_end' => '2027-04-20', 'title_de' => 'Orthodoxe Ostern', 'title_en' => 'Orthodox Easter']);
 
         $prompt = $this->build($place);
 
         $this->assertStringContainsString('- Juni: Wetter grün, Baden gelb, Andrang mittel', $prompt);
+        $this->assertStringNotContainsString('- Juli:', $prompt);
         $this->assertStringContainsString('- 18.04.2027–20.04.2027: Orthodoxe Ostern / Orthodox Easter', $prompt);
         $this->assertStringContainsString('nur prüfen und ergänzen', $prompt);
+    }
+
+    public function test_unrated_months_count_as_no_ratings(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString("Monatsbewertungen:\n- keine\n", $prompt);
     }
 
     public function test_only_the_chosen_pages_get_their_field_sections(): void

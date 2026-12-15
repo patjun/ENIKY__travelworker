@@ -600,33 +600,71 @@ class PlaceResourceTest extends TestCase
         $this->assertSame('Kerkyra', $place->refresh()->name_de);
     }
 
-    public function test_month_rating_can_be_added_once_per_month(): void
+    public function test_new_place_gets_all_twelve_months_unrated(): void
+    {
+        $place = Place::factory()->create();
+
+        $this->assertSame(range(1, 12), $place->months()->pluck('month')->all());
+        $this->assertSame(0, $place->months()->whereNotNull('rating_weather')->orWhereNotNull('rating_swim')->orWhereNotNull('crowds')->count());
+    }
+
+    public function test_backfill_migration_adds_only_the_missing_months(): void
+    {
+        $place = Place::factory()->create();
+        $place->months()->where('month', '>', 1)->delete();
+        $place->months()->where('month', 1)->update(['rating_weather' => 'green', 'rating_swim' => 'red', 'crowds' => 'ruhig']);
+
+        (require database_path('migrations/2026_12_15_120001_add_missing_place_months.php'))->up();
+
+        $this->assertSame(range(1, 12), $place->months()->pluck('month')->all());
+        $january = $place->months()->where('month', 1)->sole();
+        $this->assertSame(TrafficLight::Green, $january->rating_weather);
+        $this->assertSame(Crowds::Quiet, $january->crowds);
+        $this->assertNull($place->months()->where('month', 2)->sole()->rating_weather);
+    }
+
+    public function test_month_list_shows_all_twelve_months_without_create_edit_or_delete(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
         $place = Place::factory()->create();
+
+        Livewire::test(MonthsRelationManager::class, [
+            'ownerRecord' => $place,
+            'pageClass' => EditPlace::class,
+        ])
+            ->assertCanSeeTableRecords($place->months)
+            ->assertSee('Januar')
+            ->assertSee('Dezember')
+            ->assertTableActionDoesNotExist('create')
+            ->assertTableActionDoesNotExist('edit')
+            ->assertTableActionDoesNotExist('delete');
+    }
+
+    public function test_month_ratings_are_saved_straight_from_the_list(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create();
+        $october = $place->months()->where('month', 10)->sole();
 
         $component = Livewire::test(MonthsRelationManager::class, [
             'ownerRecord' => $place,
             'pageClass' => EditPlace::class,
         ]);
 
-        $component->callTableAction('create', data: [
-            'month' => 10,
-            'rating_weather' => TrafficLight::Yellow->value,
-            'rating_swim' => TrafficLight::Yellow->value,
-            'crowds' => Crowds::Quiet->value,
-        ])->assertHasNoTableActionErrors();
+        $component->call('updateTableColumnState', 'rating_weather', (string) $october->getKey(), TrafficLight::Yellow->value);
+        $component->call('updateTableColumnState', 'rating_swim', (string) $october->getKey(), TrafficLight::Green->value);
+        $component->call('updateTableColumnState', 'crowds', (string) $october->getKey(), Crowds::Quiet->value);
 
-        $component->callTableAction('create', data: [
-            'month' => 10,
-            'rating_weather' => TrafficLight::Green->value,
-            'rating_swim' => TrafficLight::Red->value,
-            'crowds' => Crowds::Busy->value,
-        ])->assertHasTableActionErrors(['month' => 'unique']);
+        $october->refresh();
+        $this->assertSame(TrafficLight::Yellow, $october->rating_weather);
+        $this->assertSame(TrafficLight::Green, $october->rating_swim);
+        $this->assertSame(Crowds::Quiet, $october->crowds);
 
-        $month = $place->months()->sole();
-        $this->assertSame(TrafficLight::Yellow, $month->rating_weather);
-        $this->assertSame(Crowds::Quiet, $month->crowds);
+        $component->call('updateTableColumnState', 'rating_weather', (string) $october->getKey(), null);
+        $this->assertNull($october->refresh()->rating_weather);
+
+        $component->call('updateTableColumnState', 'crowds', (string) $october->getKey(), 'busy');
+        $this->assertSame(Crowds::Quiet, $october->refresh()->crowds);
     }
 
     public function test_event_end_must_not_be_before_start(): void

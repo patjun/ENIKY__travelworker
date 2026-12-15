@@ -57,7 +57,7 @@ nach Travelworker, nicht doppelt.
 
 Auf der Bearbeitungsseite des Orts, unten:
 
-- **Monatsbewertungen**: je Monat Wetter, Baden und Andrang.
+- **Monatsbewertungen**: je Monat Wetter, Baden und Andrang. Alle 12 Monate sind schon angelegt; die Werte wählst du direkt in der Liste, sie werden sofort gespeichert. Nur Monate mit allen drei Werten gehen an WordPress.
 - **Events**: Titel DE und EN, Beginn und Ende.
 
 Danach **WordPress** → **An WordPress senden**. Das schickt Ort, Klima, Bewertungen und Events
