@@ -22,7 +22,7 @@ September–November, Winter = Dezember–Februar.
 @if ($climateTable === null)
 Klimawerte: keine vorhanden.
 @else
-Quelle: Copernicus ERA5-Land (Luft, Niederschlag) und ERA5 (Wasser), je Monat.
+Quelle: Copernicus ERA5-Land (Luft, Niederschlag){!! $hasSea ? ' und ERA5 (Wasser)' : '' !!}, je Monat.
 Erste Zahl: Mittel {!! $recentYears !!}, in Klammern: Mittel {!! $referenceYears !!}.
 Ein Regentag ist ein Tag mit mindestens 1,0 mm Niederschlag.
 
@@ -37,6 +37,13 @@ Frage zuerst nach den fehlenden Klimawerten, bevor du Texte schreibst, die
 diese Werte brauchen. Bekommst du sie nicht, recherchiere sie selbst; dann
 gilt für sie Regel 1 (Quelle für jede Zahl), und kennzeichne sie als
 „nicht aus den Klimadaten der Seite“.
+@endif
+@if (! $hasSea)
+
+Wassertemperatur: Für diesen Ort ist kein Meerpunkt hinterlegt, deshalb gibt
+es keine Wassertemperatur. Recherchiere sie nicht. Liegt der Ort am Meer,
+lass die Baden-Bewertung und Texte zur Wassertemperatur offen und vermerke
+das unter „Hinweise an die Redaktion“.
 @endif
 
 ### Schon in Travelworker eingetragen (nur prüfen und ergänzen, nicht neu recherchieren)

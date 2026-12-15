@@ -5,14 +5,23 @@ namespace App\Filament\Resources;
 use App\Enums\ClimateStatus;
 use App\Filament\Resources\PlaceResource\Pages;
 use App\Filament\Resources\PlaceResource\RelationManagers;
+use App\Filament\Support\MapPicker;
+use App\Models\Country;
 use App\Models\Place;
+use Dotswan\MapPicker\Fields\Map;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\HtmlString;
+use Livewire\Component;
 
 /**
  * Places with travel season pages: coordinates for the climate data and settings for the provider widgets.
@@ -32,6 +41,11 @@ class PlaceResource extends Resource
     protected static ?string $pluralModelLabel = 'Reisezeit-Orte';
 
     protected static ?int $navigationSort = 30;
+
+    /**
+     * Four decimals are about 10 m, far finer than the climate grids.
+     */
+    private const COORDINATE_DECIMALS = 4;
 
     public static function form(Form $form): Form
     {
@@ -89,43 +103,70 @@ class PlaceResource extends Resource
                             ->rules(['timezone:all']),
                         Forms\Components\TextInput::make('wp_category_slug')
                             ->label('WordPress-Kategorie DE (Slug)')
-                            ->helperText('Slug der Ortskategorie auf vonortzuort.reisen, z. B. korfu. Nur Kleinbuchstaben, Ziffern und Bindestriche.')
+                            ->helperText('Nur der Slug der Ortskategorie selbst, z. B. korfu, nicht griechenland/korfu. Zu finden in WordPress auf vonortzuort.reisen unter Beiträge → Kategorien, Spalte „Titelform“. Nur Kleinbuchstaben, Ziffern und Bindestriche.')
                             ->regex('/^[a-z0-9-]+$/')
                             ->maxLength(255),
                         Forms\Components\TextInput::make('wp_category_slug_en')
                             ->label('WordPress-Kategorie EN (Slug)')
-                            ->helperText('Slug der Ortskategorie auf fromplacetoplace.travel, z. B. corfu. Nur Kleinbuchstaben, Ziffern und Bindestriche.')
+                            ->helperText('Nur der Slug der Ortskategorie selbst, z. B. corfu, nicht greece/corfu. Zu finden in WordPress auf fromplacetoplace.travel unter Posts → Categories, Spalte „Slug“. Nur Kleinbuchstaben, Ziffern und Bindestriche.')
                             ->regex('/^[a-z0-9-]+$/')
                             ->maxLength(255),
                     ]),
                 Forms\Components\Section::make('Koordinaten')
-                    ->description('Land-Koordinate für Temperatur und Niederschlag, Meer-Koordinate für die Wassertemperatur. Ohne Meer-Koordinate gibt es keine Wassertemperatur.')
+                    ->description('Land-Koordinate für Temperatur und Niederschlag, Meer-Koordinate für die Wassertemperatur. Ohne Meer-Koordinate gibt es keine Wassertemperatur und keine Baden-Ampel.')
                     ->columns(2)
                     ->schema([
+                        Forms\Components\Actions::make([
+                            Forms\Components\Actions\Action::make('find_coordinates')
+                                ->label('Koordinaten suchen')
+                                ->icon('heroicon-o-magnifying-glass')
+                                ->action(fn (Get $get, Set $set, Component $livewire) => static::findCoordinates($get, $set, $livewire)),
+                        ])
+                            ->columnSpanFull(),
                         Forms\Components\TextInput::make('land_lat')
                             ->label('Land: Breite')
                             ->required()
                             ->numeric()
                             ->minValue(-90)
-                            ->maxValue(90),
+                            ->maxValue(90)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Get $get, Set $set, Component $livewire) => static::moveMapsToFields($get, $set, $livewire)),
                         Forms\Components\TextInput::make('land_lon')
                             ->label('Land: Länge')
                             ->required()
                             ->numeric()
                             ->minValue(-180)
-                            ->maxValue(180),
+                            ->maxValue(180)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Get $get, Set $set, Component $livewire) => static::moveMapsToFields($get, $set, $livewire)),
                         Forms\Components\TextInput::make('sea_lat')
                             ->label('Meer: Breite')
                             ->numeric()
                             ->minValue(-90)
                             ->maxValue(90)
-                            ->requiredWith('sea_lon'),
+                            ->requiredWith('sea_lon')
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Get $get, Set $set, Component $livewire) => static::moveMapsToFields($get, $set, $livewire)),
                         Forms\Components\TextInput::make('sea_lon')
                             ->label('Meer: Länge')
                             ->numeric()
                             ->minValue(-180)
                             ->maxValue(180)
-                            ->requiredWith('sea_lat'),
+                            ->requiredWith('sea_lat')
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Get $get, Set $set, Component $livewire) => static::moveMapsToFields($get, $set, $livewire)),
+                        Forms\Components\Group::make([
+                            static::pointMap('land_map', 'Landpunkt', 'land', '#16a34a')
+                                ->helperText('Karte verschieben: Die Mitte wird als Landpunkt übernommen.'),
+                        ])
+                            ->visible(fn (Get $get): bool => filled($get('land_lat')) && filled($get('land_lon')))
+                            ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript()]),
+                        Forms\Components\Group::make([
+                            static::pointMap('sea_map', 'Meerpunkt', 'sea', '#2563eb')
+                                ->helperText('Karte verschieben, bis die Mitte einige Kilometer vor der Küste im Wasser liegt. Die Mitte wird als Meerpunkt übernommen. Ohne Meerpunkt startet die Karte am Landpunkt.'),
+                        ])
+                            ->visible(fn (Get $get): bool => filled($get('land_lat')) && filled($get('land_lon')))
+                            ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript()]),
                     ]),
                 Forms\Components\Section::make('Anbieter')
                     ->columns(3)
@@ -142,6 +183,144 @@ class PlaceResource extends Resource
                             ->maxValue(500),
                     ]),
             ]);
+    }
+
+    /**
+     * Map whose centre is the land or sea point ("$prefix"_lat/_lon). Its group is only shown once a land
+     * point exists, so it never opens at 0/0 or asks the browser for its location.
+     */
+    protected static function pointMap(string $name, string $label, string $prefix, string $markerColor): Map
+    {
+        return Map::make($name)
+            ->label($label)
+            ->dehydrated(false)
+            ->afterStateHydrated(fn (Get $get, Set $set) => static::syncMapsFromFields($get, $set))
+            ->afterStateUpdated(function (Get $get, Set $set, ?array $state) use ($prefix): void {
+                if (! isset($state['lat'], $state['lng'])) {
+                    return;
+                }
+
+                if ($prefix === 'sea' && static::isUnmovedSeaMap($get, $state)) {
+                    return;
+                }
+
+                $set("{$prefix}_lat", round((float) $state['lat'], self::COORDINATE_DECIMALS));
+                $set("{$prefix}_lon", round((float) $state['lng'], self::COORDINATE_DECIMALS));
+
+                if ($prefix === 'land' && static::point($get('sea_lat'), $get('sea_lon')) === null) {
+                    $set('sea_map', static::point($get('land_lat'), $get('land_lon')));
+                }
+            })
+            ->showMarker()
+            ->markerColor($markerColor)
+            ->draggable()
+            ->showZoomControl()
+            ->showFullscreenControl()
+            ->tilesUrl('https://tile.openstreetmap.de/{z}/{x}/{y}.png')
+            ->zoom(10)
+            ->detectRetina()
+            ->extraStyles(['min-height: 40vh']);
+    }
+
+    /**
+     * Points the land map at the land point and the sea map at the sea point, or at the land point while
+     * there is no sea point yet.
+     */
+    protected static function syncMapsFromFields(Get $get, Set $set): void
+    {
+        $land = static::point($get('land_lat'), $get('land_lon'));
+        $sea = static::point($get('sea_lat'), $get('sea_lon'));
+
+        $set('land_map', $land);
+        $set('sea_map', $sea ?? $land);
+    }
+
+    /**
+     * True while there is no sea point and the sea map only reports its start at the land point: the map
+     * picker sends its centre on every load, which must not turn the land point into a sea point.
+     *
+     * @param  array{lat: mixed, lng: mixed}  $state
+     */
+    protected static function isUnmovedSeaMap(Get $get, array $state): bool
+    {
+        $land = static::point($get('land_lat'), $get('land_lon'));
+
+        return static::point($get('sea_lat'), $get('sea_lon')) === null
+            && $land !== null
+            && abs((float) $state['lat'] - $land['lat']) < 0.00001
+            && abs((float) $state['lng'] - $land['lng']) < 0.00001;
+    }
+
+    /**
+     * Sets the map states and makes maps already on the page fly there; the map picker ignores server-side
+     * state changes otherwise.
+     */
+    protected static function moveMapsToFields(Get $get, Set $set, Component $livewire): void
+    {
+        static::syncMapsFromFields($get, $set);
+        $livewire->dispatch('refreshMap');
+    }
+
+    /**
+     * @return array{lat: float, lng: float}|null
+     */
+    protected static function point(mixed $lat, mixed $lon): ?array
+    {
+        if (! is_numeric($lat) || ! is_numeric($lon)) {
+            return null;
+        }
+
+        return ['lat' => (float) $lat, 'lng' => (float) $lon];
+    }
+
+    /**
+     * Looks up the place by its English name and country in OpenStreetMap (Nominatim) and sets the land point.
+     */
+    protected static function findCoordinates(Get $get, Set $set, Component $livewire): void
+    {
+        $name = trim((string) $get('name_en'));
+
+        if ($name === '') {
+            Notification::make()->title('Name (EN) fehlt')->body('Die Suche braucht den englischen Namen des Orts.')->warning()->send();
+
+            return;
+        }
+
+        $country = filled($get('country_id')) ? Country::query()->find($get('country_id'))?->name_en : null;
+        $query = implode(', ', array_filter([$name, $country]));
+
+        try {
+            $response = Http::withUserAgent('TravelWorker Place Finder')
+                ->timeout(10)
+                ->get('https://nominatim.openstreetmap.org/search', [
+                    'q' => $query,
+                    'format' => 'json',
+                    'limit' => 1,
+                    'accept-language' => 'en',
+                ]);
+        } catch (ConnectionException) {
+            $response = null;
+        }
+
+        if (! $response?->successful()) {
+            Notification::make()->title('Suche fehlgeschlagen')->body('OpenStreetMap hat nicht geantwortet. Bitte später noch einmal versuchen.')->danger()->send();
+
+            return;
+        }
+
+        $result = $response->json('0');
+
+        if (! is_array($result) || ! is_numeric($result['lat'] ?? null) || ! is_numeric($result['lon'] ?? null)) {
+            Notification::make()->title('Nichts gefunden')->body("Kein Treffer für „{$query}“. Name (EN) und Land prüfen.")->warning()->send();
+
+            return;
+        }
+
+        $set('land_lat', round((float) $result['lat'], self::COORDINATE_DECIMALS));
+        $set('land_lon', round((float) $result['lon'], self::COORDINATE_DECIMALS));
+        static::moveMapsToFields($get, $set, $livewire);
+
+        Notification::make()->title('Koordinaten gefunden')->body("Landpunkt für „{$query}“ gesetzt. Bitte auf der Karte prüfen und den Meerpunkt setzen.")->success()->send();
     }
 
     public static function table(Table $table): Table

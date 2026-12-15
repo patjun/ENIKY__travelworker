@@ -50,6 +50,7 @@ class ResearchPromptBuilder
                 ->reject(fn (TravelSeason $season): bool => $season === TravelSeason::Overview)
                 ->map(fn (TravelSeason $season): string => $season->label().' ('.self::SEASON_MONTHS[$season->value].')')
                 ->implode(', '),
+            'hasSea' => $hasSea,
             'climateTable' => $recent->isEmpty() ? null : $this->climateTable($metrics, $recent, $reference),
             'recentYears' => $this->years($recent),
             'referenceYears' => $this->years($reference) ?? '1991–2020',

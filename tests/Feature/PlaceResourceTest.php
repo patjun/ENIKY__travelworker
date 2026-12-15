@@ -20,6 +20,9 @@ use App\Models\Country;
 use App\Models\Place;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -267,6 +270,171 @@ class PlaceResourceTest extends TestCase
             ->assertHasFormErrors(['sea_lon']);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function placeNameData(): array
+    {
+        return [
+            'name_de' => 'Korfu',
+            'name_en' => 'Corfu',
+            'country_id' => Country::factory()->create(['name_en' => 'Greece'])->id,
+        ];
+    }
+
+    public function test_coordinate_search_uses_english_name_and_country_and_fills_the_land_point(): void
+    {
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::response([['lat' => '39.6242987', 'lon' => '19.9216712']])]);
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($this->placeNameData())
+            ->callFormComponentAction('find_coordinatesAction', 'find_coordinates')
+            ->assertSet('data.land_lat', 39.6243)
+            ->assertSet('data.land_lon', 19.9217)
+            ->assertSet('data.land_map', ['lat' => 39.6243, 'lng' => 19.9217])
+            ->assertSet('data.sea_map', ['lat' => 39.6243, 'lng' => 19.9217])
+            ->assertSet('data.sea_lat', null)
+            ->assertDispatched('refreshMap')
+            ->assertNotified('Koordinaten gefunden');
+
+        Http::assertSent(fn (Request $request): bool => $request['q'] === 'Corfu, Greece');
+    }
+
+    public function test_coordinate_search_keeps_an_existing_sea_point(): void
+    {
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::response([['lat' => '39.6243', 'lon' => '19.9217']])]);
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(array_merge($this->placeNameData(), ['sea_lat' => 39.6, 'sea_lon' => 19.95]))
+            ->callFormComponentAction('find_coordinatesAction', 'find_coordinates')
+            ->assertSet('data.sea_lat', 39.6)
+            ->assertSet('data.sea_map', ['lat' => 39.6, 'lng' => 19.95]);
+    }
+
+    public function test_coordinate_search_without_english_name_sends_nothing(): void
+    {
+        Http::fake();
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->callFormComponentAction('find_coordinatesAction', 'find_coordinates')
+            ->assertNotified('Name (EN) fehlt');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_coordinate_search_reports_no_result(): void
+    {
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::response([])]);
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm($this->placeNameData())
+            ->callFormComponentAction('find_coordinatesAction', 'find_coordinates')
+            ->assertSet('data.land_lat', null)
+            ->assertNotified('Nichts gefunden');
+    }
+
+    public function test_coordinate_search_reports_http_and_connection_failures(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::response('', 500)]);
+        Livewire::test(CreatePlace::class)
+            ->fillForm($this->placeNameData())
+            ->callFormComponentAction('find_coordinatesAction', 'find_coordinates')
+            ->assertNotified('Suche fehlgeschlagen');
+
+        Http::fake(fn () => throw new ConnectionException('timeout'));
+        Livewire::test(CreatePlace::class)
+            ->fillForm($this->placeNameData())
+            ->callFormComponentAction('find_coordinatesAction', 'find_coordinates')
+            ->assertNotified('Suche fehlgeschlagen');
+    }
+
+    public function test_maps_appear_once_the_land_point_is_set(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->assertFormFieldIsHidden('land_map')
+            ->assertFormFieldIsHidden('sea_map')
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92])
+            ->assertFormFieldIsVisible('land_map')
+            ->assertFormFieldIsVisible('sea_map');
+    }
+
+    public function test_moving_a_map_writes_its_rounded_point_into_the_fields(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92])
+            ->set('data.sea_map', ['lat' => 39.612345678, 'lng' => 19.987654321])
+            ->assertSet('data.sea_lat', 39.6123)
+            ->assertSet('data.sea_lon', 19.9877)
+            ->set('data.land_map', ['lat' => 39.700001, 'lng' => 19.800009])
+            ->assertSet('data.land_lat', 39.7)
+            ->assertSet('data.land_lon', 19.8)
+            ->assertSet('data.sea_lat', 39.6123);
+    }
+
+    public function test_sea_map_reporting_its_start_at_the_land_point_does_not_set_a_sea_point(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92])
+            ->set('data.sea_map', ['lat' => 39.6200000001, 'lng' => 19.92])
+            ->assertSet('data.sea_lat', null)
+            ->assertSet('data.sea_lon', null);
+    }
+
+    public function test_moving_the_land_map_moves_the_sea_map_along_while_there_is_no_sea_point(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92])
+            ->set('data.land_map', ['lat' => 39.7, 'lng' => 19.8])
+            ->assertSet('data.sea_map', ['lat' => 39.7, 'lng' => 19.8])
+            ->set('data.sea_map', ['lat' => 39.7, 'lng' => 19.8])
+            ->assertSet('data.sea_lat', null);
+    }
+
+    public function test_typing_coordinates_moves_the_maps(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92])
+            ->assertNotDispatched('refreshMap')
+            ->set('data.land_lat', 39.7)
+            ->assertSet('data.land_map', ['lat' => 39.7, 'lng' => 19.92])
+            ->assertSet('data.sea_map', ['lat' => 39.7, 'lng' => 19.92])
+            ->assertDispatched('refreshMap')
+            ->set('data.sea_lat', 39.6)
+            ->set('data.sea_lon', 19.95)
+            ->assertSet('data.sea_map', ['lat' => 39.6, 'lng' => 19.95]);
+    }
+
+    public function test_edit_page_opens_the_maps_at_the_saved_points(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $withSea = Place::factory()->create(['land_lat' => 39.62, 'land_lon' => 19.92, 'sea_lat' => 39.6, 'sea_lon' => 19.95]);
+        $withoutSea = Place::factory()->create(['land_lat' => 48.2, 'land_lon' => 16.37, 'sea_lat' => null, 'sea_lon' => null]);
+
+        Livewire::test(EditPlace::class, ['record' => $withSea->getRouteKey()])
+            ->assertSet('data.land_map', ['lat' => 39.62, 'lng' => 19.92])
+            ->assertSet('data.sea_map', ['lat' => 39.6, 'lng' => 19.95]);
+
+        Livewire::test(EditPlace::class, ['record' => $withoutSea->getRouteKey()])
+            ->assertSet('data.sea_map', ['lat' => 48.2, 'lng' => 16.37])
+            ->assertSet('data.sea_lat', null);
+    }
+
     public function test_create_validates_key_timezone_and_coordinates(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
@@ -292,6 +460,18 @@ class PlaceResourceTest extends TestCase
             ->fillForm($data)
             ->call('create')
             ->assertHasFormErrors(['wp_category_slug', 'wp_category_slug_en']);
+    }
+
+    public function test_category_slug_help_explains_the_slug_is_not_the_category_path(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->assertFormFieldExists('wp_category_slug', fn ($field): bool => str_contains((string) $field->getHelperText(), 'nicht griechenland/korfu'))
+            ->assertFormFieldExists('wp_category_slug_en', fn ($field): bool => str_contains((string) $field->getHelperText(), 'nicht greece/corfu'))
+            ->fillForm(array_merge($this->validPlaceData(), ['wp_category_slug' => 'griechenland/korfu']))
+            ->call('create')
+            ->assertHasFormErrors(['wp_category_slug']);
     }
 
     public function test_key_must_be_unique(): void

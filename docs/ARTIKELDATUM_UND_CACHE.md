@@ -118,10 +118,11 @@ Das Fakten-Widget hat den Shortcode `[attraction_facts id="…"]` und erscheint 
 Reihenfolge beim Ausrollen:
 
 1. Plugin attraction-manager 1.7.0 und eniky-travel ausrollen (beide Sites). Danach den WP-Rocket-Cache leeren (minifiziertes CSS/JS); WP Rocket liefert sonst die alten `widgets.css` und `widgets.js` weiter aus.
-2. Laravel deployen (die Migration für Anfahrt und Parken läuft mit dem Deploy-Script), danach `php artisan queue:restart`.
-3. Im Admin „Renew all widgets“ ausführen. Das erzeugt alle Widgets neu, `widget_facts` also als komplette Leiste bzw. leer, und sendet sie mit `json_ld_changed_at`, ohne Beiträge zu datieren.
-4. Erst danach das Feld vorbelegen, je Site erst mit `--dry-run`:
-   `wp attraction-manager prefill-facts-bar --dry-run`, dann ohne `--dry-run` (für EN mit `--url=fromplacetoplace.travel`). Gesetzt wird nur bei Beiträgen mit genau einer Attraktions-ID in den `[attraction_*]`-Shortcodes; vorhandene Werte bleiben. Der Befehl leert den Cache jedes Beitrags, bei dem er das Feld setzt, die Leiste erscheint also sofort. Vor Schritt 3 würde WordPress noch ein älteres `widget_facts` ausgeben, deshalb diese Reihenfolge.
+2. Laravel deployen (die Migrationen für Anfahrt, Parken und `facts_topics` laufen mit dem Deploy-Script), danach `php artisan queue:restart`.
+3. Einmalig die Themen der bestehenden Attraktionen vorbelegen, erst mit Probelauf: `php8.3 artisan attractions:prefill-facts-topics --dry-run`, dann ohne `--dry-run`. Der Befehl nimmt je Attraktion ohne Auswahl die drei wichtigsten Themen mit Daten in DE und EN (Wertigkeit: Eintritt, Öffnungszeiten, Adresse, Anfahrt, Bewertung, Barrierefreiheit, Kontakt), zwei, wenn nur zwei Daten haben, sonst keine. Vorhandene Auswahl bleibt; Widgets und Änderungsdaten fasst er nicht an. Neue Attraktionen bekommen ihre Themen von Hand im Tab „Fakten“.
+4. Im Admin „Renew all widgets“ ausführen. Das erzeugt alle Widgets neu, `widget_facts` also als komplette Leiste bzw. leer, und sendet sie mit `json_ld_changed_at`, ohne Beiträge zu datieren.
+5. Erst danach das Feld vorbelegen, je Site erst mit `--dry-run`:
+   `wp attraction-manager prefill-facts-bar --dry-run`, dann ohne `--dry-run` (für EN mit `--url=fromplacetoplace.travel`). Gesetzt wird nur bei Beiträgen mit genau einer Attraktions-ID in den `[attraction_*]`-Shortcodes; vorhandene Werte bleiben. Der Befehl leert den Cache jedes Beitrags, bei dem er das Feld setzt, die Leiste erscheint also sofort. Vor Schritt 4 würde WordPress noch ein älteres `widget_facts` ausgeben, deshalb diese Reihenfolge.
 
 Nicht `php artisan locations:regenerate-widgets` ohne sofort anschließendes `php artisan attractions:sync-wordpress --force` verwenden: Das Regenerieren stempelt die geänderten Widgets, und der nächste nächtliche Sync würde alle betroffenen Beiträge neu datieren. `--force` leert dagegen keinen Cache; deshalb ist „Renew all widgets“ hier der richtige Weg.
 

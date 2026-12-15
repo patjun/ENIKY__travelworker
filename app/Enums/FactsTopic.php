@@ -41,4 +41,23 @@ enum FactsTopic: string
 
         return $options;
     }
+
+    /**
+     * Topics from most to least important, used to prefill existing attractions.
+     * Contact comes last because the website is already in the footer of the bar.
+     *
+     * @return list<self>
+     */
+    public static function byPriority(): array
+    {
+        return [
+            self::Admission,
+            self::OpeningHours,
+            self::Address,
+            self::Transit,
+            self::Rating,
+            self::Accessibility,
+            self::Contact,
+        ];
+    }
 }

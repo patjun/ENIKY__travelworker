@@ -988,6 +988,10 @@ Die automatische Regel (Adresse plus zwei von Öffnungszeiten, Eintritt, Anfahrt
 - Die Fußzeile „Mehr Infos – Offizielle Webseite“ bleibt.
 - Das Plugin bleibt unverändert bis auf CSS für die neuen Zellen (`.am-facts-contact`, `.am-facts-rating`, `.am-facts-check`); die CSS-Kopie der Admin-Vorschau ist angeglichen.
 
+## Nachtrag 07.12.2026: Vorbelegung bestehender Attraktionen
+
+Einmaliger Befehl `attractions:prefill-facts-topics [--dry-run]` für Attraktionen ohne Auswahl. Wertigkeit (`FactsTopic::byPriority()`): Eintritt, Öffnungszeiten, Adresse, Anfahrt, Bewertung, Barrierefreiheit, Kontakt. Genommen werden die ersten drei Themen mit Daten in DE und EN, zwei, wenn nur zwei Daten haben, sonst keine. Vorhandene Auswahl bleibt. Neue Attraktionen werden von Hand gesetzt; der Befehl läuft nicht automatisch.
+
 ## Completion summary
 - Step 0: Scope Challenge — scope accepted as-is
 - Reality rows: 7/7 applicable rows emitted (`PLAN_REALITY: phase=eng rows=7/7 missing=none unverified=0 verdict=complete`), 0 unverified premises
