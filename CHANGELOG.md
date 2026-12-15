@@ -6,6 +6,28 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.4.0] - 2026-12-15
+
+Braucht weiterhin Attraction Manager 1.9.0 und eniky-travel 1.1.0.
+
+### Neu
+
+- Reisezeit-Orte: „Koordinaten suchen“ setzt den Landpunkt über OpenStreetMap (Name EN und Land). Land- und Meerpunkt lassen sich auf je einer Karte wählen, die Kartenmitte ist der Punkt.
+- „Referenzwerte ergänzen“: übernimmt fehlende Kennzahlen, etwa die Wassertemperatur nach dem Setzen des Meerpunkts, als Prüfwerte. Vorhandene Werte und Status bleiben.
+- Befehl `attractions:prefill-facts-topics [--dry-run]`: belegt einmalig die Themen der Fakten-Leiste bestehender Sehenswürdigkeiten vor.
+- Ablauf-Doku für die Reisezeit-Seiten (`docs/REISEZEIT_ABLAUF.md`).
+
+### Geändert
+
+- Karten der Orte und Sehenswürdigkeiten zoomen mit Strg bzw. ⌘ und Mausrad, normales Scrollen bewegt die Seite.
+- Reiter „Referenzwerte 1991–2020“ heißt jetzt „Prüfwerte 1991–2020“ und erklärt, wofür die Werte da sind.
+- Hilfetext zum Kategorie-Slug: nur der Slug der Ortskategorie, z. B. `korfu`, nicht `griechenland/korfu`.
+- Recherche-Prompt: Ohne Meerpunkt sagt er, warum die Wassertemperatur fehlt, und nennt ERA5 (Wasser) nicht mehr als Quelle.
+
+### Behoben
+
+- Karten lagen über der Benachrichtigungsleiste und den Modalen.
+
 ## [1.3.0] - 2026-12-14
 
 Braucht Attraction Manager 1.9.0 und eniky-travel 1.1.0.
