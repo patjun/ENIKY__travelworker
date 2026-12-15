@@ -92,6 +92,37 @@ class ResearchPromptBuilderTest extends TestCase
         $this->assertStringNotContainsString('Fehlende Klimawerte', $prompt);
     }
 
+    public function test_without_sea_point_the_prompt_says_why_water_temperature_is_missing(): void
+    {
+        $place = $this->korfu(withSea: false);
+        $this->withClimate($place, sea: null);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('Quelle: Copernicus ERA5-Land (Luft, Niederschlag), je Monat.', $prompt);
+        $this->assertStringNotContainsString('ERA5 (Wasser)', $prompt);
+        $this->assertStringContainsString('Wassertemperatur: Für diesen Ort ist kein Meerpunkt hinterlegt', $prompt);
+    }
+
+    public function test_with_sea_point_the_source_names_the_water_data_and_no_sea_note_appears(): void
+    {
+        $place = $this->korfu();
+        $this->withClimate($place);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('Quelle: Copernicus ERA5-Land (Luft, Niederschlag) und ERA5 (Wasser), je Monat.', $prompt);
+        $this->assertStringNotContainsString('kein Meerpunkt hinterlegt', $prompt);
+    }
+
+    public function test_without_sea_point_and_climate_data_the_sea_note_still_appears(): void
+    {
+        $prompt = $this->build($this->korfu(withSea: false));
+
+        $this->assertStringContainsString('Klimawerte: keine vorhanden.', $prompt);
+        $this->assertStringContainsString('Wassertemperatur: Für diesen Ort ist kein Meerpunkt hinterlegt', $prompt);
+    }
+
     public function test_missing_climate_values_are_named_and_asked_for_first(): void
     {
         $place = $this->korfu();
