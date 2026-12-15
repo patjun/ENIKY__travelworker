@@ -16,7 +16,7 @@ Places Management → **Reisezeit-Orte** → Neu.
 | Schlüssel | z. B. `korfu`. Nicht mehr ändern, WordPress verknüpft die Seiten darüber. |
 | Land, Name (DE), Name (EN), Zeitzone | |
 | WordPress-Kategorie DE / EN (Slug) | Nur der Slug der Ortskategorie, z. B. `korfu` bzw. `corfu`, nicht `griechenland/korfu`. Die Kategorie muss in WordPress schon existieren. |
-| Koordinaten Land / Meer | **Koordinaten suchen** trägt den Landpunkt ein (OpenStreetMap, sucht mit Name (EN) und Land). Danach auf der Karte „Landpunkt“ prüfen und die Karte „Meerpunkt“ ins Wasser schieben, einige Kilometer vor die Küste. Die Kartenmitte ist jeweils der Punkt. Ohne Meerpunkt gibt es keine Wassertemperatur und keine Baden-Ampel. |
+| Koordinaten Land / Meer | **Koordinaten suchen** trägt den Landpunkt ein (OpenStreetMap, sucht mit Name (EN) und Land). Danach auf der Karte „Landpunkt“ prüfen und die Karte „Meerpunkt“ ins Wasser schieben, einige Kilometer vor die Küste. Die Kartenmitte ist jeweils der Punkt. Copernicus nimmt für das Wasser den nächsten Rasterpunkt (alle 0,25°, etwa 25 km); unter der Karte steht, welcher das ist, mit Link zum Prüfen. Liegt er an Land, gibt es keine Wassertemperatur. Ohne Meerpunkt gibt es keine Wassertemperatur und keine Baden-Ampel. |
 | Anbieter | Viator-Destination-ID, GetYourGuide-Umkreis, nur für die Tourensuche. |
 
 ## 2. Klimadaten abrufen

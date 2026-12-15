@@ -257,6 +257,34 @@ class ClimateJobsTest extends TestCase
         $this->assertStringContainsString('Korfu', $editor->notifications()->sole()->data['title']);
     }
 
+    public function test_a_sea_fetch_without_any_water_value_names_the_land_grid_cell(): void
+    {
+        $editor = $this->createUserWithRole('editor');
+        $place = $this->korfu();
+        $place->update(['sea_lat' => 39.6258, 'sea_lon' => 19.9278]);
+        $this->submittedImport($place)->update(['status' => ClimateImport::STATUS_IMPORTED]);
+        $this->submittedImport($place, ClimateImport::TARGET_SEA, 'job-2')->update(['status' => ClimateImport::STATUS_IMPORTED]);
+        $place->climateDays()->create(['date' => '2025-01-15', 'temp_max' => 12.0, 'temp_min' => 10.0, 'precip_mm' => 2.4]);
+
+        ComputeClimateNormals::dispatchSync($place->id, 'batch-1');
+
+        $note = 'Keine Wassertemperatur: Copernicus liefert am Rasterpunkt 39,75° N / 20,00° O keine Meereswerte, die Rasterzelle gilt als Land. Meerpunkt weiter ins offene Wasser schieben, speichern und neu abrufen.';
+        $this->assertContains($note, $place->refresh()->climate_notes);
+        $this->assertStringContainsString('Rasterpunkt 39,75° N / 20,00° O', $editor->notifications()->sole()->data['body']);
+    }
+
+    public function test_a_sea_fetch_with_water_values_adds_no_grid_note(): void
+    {
+        $place = $this->korfu();
+        $this->submittedImport($place)->update(['status' => ClimateImport::STATUS_IMPORTED]);
+        $this->submittedImport($place, ClimateImport::TARGET_SEA, 'job-2')->update(['status' => ClimateImport::STATUS_IMPORTED]);
+        $place->climateDays()->create(['date' => '2025-01-15', 'temp_max' => 12.0, 'temp_min' => 10.0, 'precip_mm' => 2.4, 'sea_temp' => 16.0]);
+
+        ComputeClimateNormals::dispatchSync($place->id, 'batch-1');
+
+        $this->assertEmpty(array_filter($place->refresh()->climate_notes ?? [], fn (string $note): bool => str_starts_with($note, 'Keine Wassertemperatur')));
+    }
+
     public function test_without_any_land_data_nothing_is_computed(): void
     {
         $editor = $this->createUserWithRole('editor');

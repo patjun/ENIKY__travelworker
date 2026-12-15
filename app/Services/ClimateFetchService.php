@@ -41,6 +41,35 @@ class ClimateFetchService
         ClimateImport::TARGET_SEA => CdsClient::DATASET_SEA,
     ];
 
+    /**
+     * Grid spacing of ERA5 single levels in degrees; the timeseries dataset answers with the nearest grid point.
+     */
+    public const SEA_GRID_DEGREES = 0.25;
+
+    /**
+     * ERA5 grid point used for the water temperature of a sea point.
+     *
+     * @return array{lat: float, lon: float}
+     */
+    public static function seaGridPoint(float $lat, float $lon): array
+    {
+        return [
+            'lat' => round($lat / self::SEA_GRID_DEGREES) * self::SEA_GRID_DEGREES,
+            'lon' => round($lon / self::SEA_GRID_DEGREES) * self::SEA_GRID_DEGREES,
+        ];
+    }
+
+    /**
+     * Grid point in German notation, e.g. "39,75° N / 20,00° O".
+     *
+     * @param  array{lat: float, lon: float}  $point
+     */
+    public static function formatGridPoint(array $point): string
+    {
+        return number_format(abs($point['lat']), 2, ',', '').'° '.($point['lat'] < 0 ? 'S' : 'N')
+            .' / '.number_format(abs($point['lon']), 2, ',', '').'° '.($point['lon'] < 0 ? 'W' : 'O');
+    }
+
     public function lastCompleteMonthEnd(?CarbonImmutable $now = null): CarbonImmutable
     {
         $now ??= CarbonImmutable::now();

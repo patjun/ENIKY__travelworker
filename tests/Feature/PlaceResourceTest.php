@@ -487,6 +487,25 @@ class PlaceResourceTest extends TestCase
         }
     }
 
+    public function test_sea_map_names_the_copernicus_grid_point_with_a_map_link(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92, 'sea_lat' => 39.6258, 'sea_lon' => 19.9278])
+            ->assertFormFieldExists('sea_map', fn ($field): bool => str_contains((string) $field->getHelperText(), 'Rasterpunkt 39,75° N / 20,00° O')
+                && str_contains((string) $field->getHelperText(), 'https://www.openstreetmap.org/?mlat=39.75&amp;mlon=20&amp;zoom=10'));
+    }
+
+    public function test_sea_map_without_sea_point_names_no_grid_point(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92])
+            ->assertFormFieldExists('sea_map', fn ($field): bool => ! str_contains((string) $field->getHelperText(), 'Rasterpunkt'));
+    }
+
     public function test_typing_coordinates_moves_the_maps(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));

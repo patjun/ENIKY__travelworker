@@ -8,6 +8,7 @@ use App\Filament\Resources\PlaceResource\RelationManagers;
 use App\Filament\Support\MapPicker;
 use App\Models\Country;
 use App\Models\Place;
+use App\Services\ClimateFetchService;
 use Dotswan\MapPicker\Fields\Map;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -163,7 +164,7 @@ class PlaceResource extends Resource
                             ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript().'; '.MapPicker::ctrlWheelZoomScript()]),
                         Forms\Components\Group::make([
                             static::pointMap('sea_map', 'Meerpunkt', 'sea', '#2563eb')
-                                ->helperText('Karte verschieben, bis die Mitte einige Kilometer vor der Küste im Wasser liegt. Die Mitte wird als Meerpunkt übernommen. Ohne Meerpunkt startet die Karte am Landpunkt.'),
+                                ->helperText(fn (Get $get): HtmlString => static::seaMapHelp($get)),
                         ])
                             ->visible(fn (Get $get): bool => filled($get('land_lat')) && filled($get('land_lon')))
                             ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript().'; '.MapPicker::ctrlWheelZoomScript()]),
@@ -223,6 +224,26 @@ class PlaceResource extends Resource
             ->detectRetina()
             ->extraControl(['scrollWheelZoom' => false])
             ->extraStyles(['min-height: 40vh', 'isolation: isolate']);
+    }
+
+    /**
+     * Help below the sea map, naming the ERA5 grid point Copernicus actually uses for the water temperature.
+     */
+    protected static function seaMapHelp(Get $get): HtmlString
+    {
+        $help = 'Karte verschieben: Die Mitte wird als Meerpunkt übernommen. Ohne Meerpunkt startet die Karte am Landpunkt. '
+            .'Copernicus nimmt für die Wassertemperatur den nächsten Punkt seines Rasters (alle 0,25°, etwa 25 km). Liegt der an Land, gibt es keine Wassertemperatur.';
+        $sea = static::point($get('sea_lat'), $get('sea_lon'));
+
+        if ($sea === null) {
+            return new HtmlString(e($help));
+        }
+
+        $grid = ClimateFetchService::seaGridPoint($sea['lat'], $sea['lng']);
+        $url = 'https://www.openstreetmap.org/?'.http_build_query(['mlat' => $grid['lat'], 'mlon' => $grid['lon'], 'zoom' => 10]);
+
+        return new HtmlString(e($help).'<br><strong>Rasterpunkt '.e(ClimateFetchService::formatGridPoint($grid)).'</strong> – '
+            .'<a href="'.e($url).'" target="_blank" rel="noopener" class="underline">auf der Karte prüfen, ob er im Wasser liegt</a>');
     }
 
     /**

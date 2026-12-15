@@ -6,6 +6,7 @@ use App\Enums\ClimateStatus;
 use App\Models\ClimateImport;
 use App\Models\Place;
 use App\Services\ClimateDataService;
+use App\Services\ClimateFetchService;
 use App\Services\ClimateNotifier;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -58,6 +59,15 @@ class ComputeClimateNormals implements ShouldQueue
         foreach ($failed as $import) {
             $notes[] = ($import->target === ClimateImport::TARGET_SEA ? 'Wassertemperatur' : 'Luft und Niederschlag')
                 .' konnte nicht geladen werden: '.$import->error;
+        }
+
+        $seaImported = $imports->contains(fn (ClimateImport $import): bool => $import->target === ClimateImport::TARGET_SEA
+            && $import->status === ClimateImport::STATUS_IMPORTED);
+
+        if ($seaImported && $place->sea_lat !== null && $place->sea_lon !== null && ! $place->climateDays()->whereNotNull('sea_temp')->exists()) {
+            $notes[] = 'Keine Wassertemperatur: Copernicus liefert am Rasterpunkt '
+                .ClimateFetchService::formatGridPoint(ClimateFetchService::seaGridPoint((float) $place->sea_lat, (float) $place->sea_lon))
+                .' keine Meereswerte, die Rasterzelle gilt als Land. Meerpunkt weiter ins offene Wasser schieben, speichern und neu abrufen.';
         }
 
         $place->update(['climate_notes' => $notes]);

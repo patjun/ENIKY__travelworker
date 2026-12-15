@@ -6,6 +6,16 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.4.1] - 2026-12-15
+
+### Geändert
+
+- Unter der Meerkarte steht der Rasterpunkt, den Copernicus für die Wassertemperatur nimmt, mit Link zum Prüfen auf der Karte.
+
+### Behoben
+
+- Liefert der Abruf für das Meer keine Wassertemperatur, weil der Rasterpunkt an Land liegt, nennt die Meldung jetzt den Rasterpunkt und sagt, was zu tun ist. Bisher fehlten die Werte ohne Hinweis.
+
 ## [1.4.0] - 2026-12-15
 
 Braucht weiterhin Attraction Manager 1.9.0 und eniky-travel 1.1.0.
