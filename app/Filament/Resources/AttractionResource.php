@@ -7,6 +7,7 @@ use App\Filament\Actions\CopyAttractionAction;
 use App\Filament\Actions\SyncAttractionsAction;
 use App\Filament\Actions\TranslatePricesAction;
 use App\Filament\Resources\AttractionResource\Pages;
+use App\Filament\Support\MapPicker;
 use App\Jobs\ProcessDataForSeoOrchestrator;
 use App\Models\AccessibilityAttribute;
 use App\Models\Attraction;
@@ -61,7 +62,7 @@ class AttractionResource extends Resource
                 ->tabs([
                     Forms\Components\Tabs\Tab::make('Location')
                         ->label('📍 Location & Address')
-                        ->extraAttributes(['x-init' => static::getBuildMapWhenVisibleScript()])
+                        ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript()])
                         ->schema([
                             Forms\Components\Grid::make(2)
                                 ->schema([
@@ -1161,19 +1162,6 @@ class AttractionResource extends Resource
             array_map(fn ($i) => sprintf('%02d', $i), range(1, 31)),
             range(1, 31)
         );
-    }
-
-    /**
-     * The map picker removes its map while hidden and only rebuilds it once the map is fully in view,
-     * so it would stay empty after opening its tab or while scrolling towards it.
-     */
-    protected static function getBuildMapWhenVisibleScript(): string
-    {
-        return "const map = \$el.querySelector('[x-ref=map]'); "
-            .'new IntersectionObserver((entries) => { '
-            .'const picker = Alpine.$data(map.parentElement); '
-            ."if (entries.at(-1).intersectionRatio > 0 && ! picker.map && map.classList.contains('leaflet-container')) { picker.createMap(map) } "
-            .'}, { threshold: 0.01 }).observe(map)';
     }
 
     /**
