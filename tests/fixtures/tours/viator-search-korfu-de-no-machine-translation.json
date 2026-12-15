@@ -1,0 +1,93 @@
+{
+  "products": [
+    {
+      "productCode": "36398P8",
+      "title": "Privater Landausflug: Altstadt von Paleokastritsa und Korfu",
+      "description": "Sehen Sie alles, was Sie sehen müssen von der wunderschönen Insel Korfu in nur vier Stunden auf diesem privaten Landausflug. Bewundern Sie das türkisblaue Wasse",
+      "images": [
+        {
+          "imageSource": "SUPPLIER_PROVIDED",
+          "caption": "Luxus-Minivan der Korfu Union in Paleokastritsa",
+          "isCover": true,
+          "variants": [
+            {
+              "height": 446,
+              "width": 674,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-674x446/15/a3/14/ca.jpg"
+            },
+            {
+              "height": 480,
+              "width": 720,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/15/a3/14/ca.jpg"
+            },
+            {
+              "height": 75,
+              "width": 75,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-75x75/15/a3/14/ca.jpg"
+            }
+          ]
+        }
+      ],
+      "reviews": {
+        "sources": [
+          {
+            "provider": "VIATOR",
+            "totalCount": 3,
+            "averageRating": 5.0
+          },
+          {
+            "provider": "TRIPADVISOR",
+            "totalCount": 8,
+            "averageRating": 4.1
+          }
+        ],
+        "totalReviews": 11,
+        "combinedAverageRating": 4.3636365
+      },
+      "duration": {
+        "fixedDurationInMinutes": 240
+      },
+      "confirmationType": "MANUAL",
+      "itineraryType": "STANDARD",
+      "pricing": {
+        "summary": {
+          "fromPrice": 240.0
+        },
+        "currency": "EUR"
+      },
+      "productUrl": "https://shop.live.rc.viator.com/de-DE/tours/Corfu/Private-shore-excursion-Paleokastritsa-and-Corfu-Town/d4279-36398P8?mcid=00000&pid=P00000000&medium=api&api_version=2.0",
+      "destinations": [
+        {
+          "ref": "4279",
+          "primary": true
+        }
+      ],
+      "tags": [
+        11941,
+        11938,
+        367654,
+        11929,
+        367661,
+        21768,
+        22143,
+        11928,
+        367653,
+        11930,
+        367664,
+        367669,
+        12056,
+        367649,
+        367660
+      ],
+      "flags": [
+        "FREE_CANCELLATION",
+        "PRIVATE_TOUR"
+      ],
+      "translationInfo": {
+        "containsMachineTranslatedText": false,
+        "translationSource": "MANUAL"
+      }
+    }
+  ],
+  "totalCount": 13
+}

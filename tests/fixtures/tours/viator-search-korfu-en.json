@@ -1,0 +1,178 @@
+{
+  "products": [
+    {
+      "productCode": "245539P11",
+      "title": "Corfu Town: Dark Myths and Legends Tour",
+      "description": "Immerse yourself in Corfu's ancient myths and intriguing local legends.\nWander through the enchanting historic center where dark tales come to life. Experience ",
+      "images": [
+        {
+          "imageSource": "SUPPLIER_PROVIDED",
+          "caption": "",
+          "isCover": true,
+          "variants": [
+            {
+              "height": 446,
+              "width": 674,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-674x446/0d/09/be/f8.jpg"
+            },
+            {
+              "height": 480,
+              "width": 720,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/0d/09/be/f8.jpg"
+            },
+            {
+              "height": 75,
+              "width": 75,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-75x75/0d/09/be/f8.jpg"
+            }
+          ]
+        }
+      ],
+      "reviews": {
+        "sources": [
+          {
+            "provider": "VIATOR",
+            "totalCount": 6,
+            "averageRating": 5.0
+          },
+          {
+            "provider": "TRIPADVISOR",
+            "totalCount": 30,
+            "averageRating": 5.0
+          }
+        ],
+        "totalReviews": 36,
+        "combinedAverageRating": 5.0
+      },
+      "duration": {
+        "fixedDurationInMinutes": 120
+      },
+      "confirmationType": "INSTANT",
+      "itineraryType": "STANDARD",
+      "pricing": {
+        "summary": {
+          "fromPrice": 40.0
+        },
+        "currency": "EUR"
+      },
+      "productUrl": "https://shop.live.rc.viator.com/tours/Corfu/Corfu-Town-Traditions-and-Traditional-Products-Experience/d4279-245539P11?mcid=00000&pid=P00000000&medium=api&api_version=2.0",
+      "destinations": [
+        {
+          "ref": "4279",
+          "primary": true
+        }
+      ],
+      "tags": [
+        11938,
+        12029,
+        12046,
+        21972,
+        367663,
+        12028,
+        21860
+      ],
+      "flags": [
+        "FREE_CANCELLATION"
+      ],
+      "translationInfo": {
+        "containsMachineTranslatedText": false,
+        "translationSource": "ORIGINAL"
+      }
+    },
+    {
+      "productCode": "63772P239",
+      "title": "BEST CORFU TOUR for Cruise Passengers including Boat Cruise",
+      "description": "Step off your cruise ship and straight into Corfu’s highlights with this shore excursion designed for cruise passengers, including port pickup and a coastline b",
+      "images": [
+        {
+          "imageSource": "SUPPLIER_PROVIDED",
+          "caption": "",
+          "isCover": true,
+          "variants": [
+            {
+              "height": 446,
+              "width": 674,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-674x446/15/d1/6b/f5.jpg"
+            },
+            {
+              "height": 480,
+              "width": 720,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/15/d1/6b/f5.jpg"
+            },
+            {
+              "height": 75,
+              "width": 75,
+              "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-75x75/15/d1/6b/f5.jpg"
+            }
+          ]
+        }
+      ],
+      "reviews": {
+        "sources": [
+          {
+            "provider": "VIATOR",
+            "totalCount": 53,
+            "averageRating": 4.8
+          },
+          {
+            "provider": "TRIPADVISOR",
+            "totalCount": 9,
+            "averageRating": 5.0
+          }
+        ],
+        "totalReviews": 62,
+        "combinedAverageRating": 4.83871
+      },
+      "duration": {
+        "variableDurationFromMinutes": 300,
+        "variableDurationToMinutes": 360
+      },
+      "confirmationType": "INSTANT_THEN_MANUAL",
+      "itineraryType": "STANDARD",
+      "pricing": {
+        "summary": {
+          "fromPrice": 59.0
+        },
+        "currency": "EUR"
+      },
+      "productUrl": "https://shop.live.rc.viator.com/tours/Corfu/Corfu-for-Cruise-Passengers-including-Boat-Cave-Tour/d4279-63772P239?mcid=00000&pid=P00000000&medium=api&api_version=2.0",
+      "destinations": [
+        {
+          "ref": "4279",
+          "primary": true
+        }
+      ],
+      "tags": [
+        367653,
+        12046,
+        22083,
+        367652,
+        21768,
+        367668,
+        367669,
+        21972,
+        367661,
+        11930,
+        367654,
+        11929,
+        367664,
+        21733,
+        367658,
+        11889,
+        12056,
+        11937,
+        11938,
+        20255
+      ],
+      "flags": [
+        "FREE_CANCELLATION",
+        "SPECIAL_OFFER"
+      ],
+      "translationInfo": {
+        "containsMachineTranslatedText": false,
+        "translationSource": "ORIGINAL"
+      }
+    }
+  ],
+  "totalCount": 560
+}

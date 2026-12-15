@@ -61,6 +61,48 @@ Der Seeder ist wiederholbar: Er legt fehlende Berechtigungen und Rollen an, setz
 
 Auf dem Server fehlte der Seeder-Lauf vom Deploy am 27.04.2026 bis 26.10.2026; in dieser Zeit war kein Login möglich.
 
+## Reisezeit-Klimadaten (Copernicus)
+
+Travelworker holt Klimadaten für die Reisezeit-Orte (Filament: Places Management → Reisezeit-Orte) beim Copernicus Climate Data Store und pusht sie an das Plugin. Planung und Entscheidungen: [Spec Reisezeit](superpowers/specs/2026-12-09-reisezeit-design.md).
+
+**`.env` auf dem Server** (nicht im Repo):
+
+```
+CDSAPI_URL=https://cds.climate.copernicus.eu/api
+CDSAPI_KEY=<Personal Access Token aus dem CDS-Profil>
+```
+
+Der Token gehört zu Patricks CDS-Account; dort ist die Lizenz „CC-BY licence“ akzeptiert (10.12.2026). Ohne Lizenz lehnt das CDS jeden Abruf mit `403` ab, die Meldung steht dann in der Glocke und im Tab „Abrufe“. Nach dem Eintragen `php8.3 artisan optimize` ausführen, sonst bleibt die alte Config im Cache.
+
+**Beim ersten Deploy:** Migrationen laufen automatisch. Den Seeder einmal laufen lassen, er legt die Berechtigungen `view/create/edit/delete places` an (siehe [Rollen und Berechtigungen](#rollen-und-berechtigungen)).
+
+**Hintergrund-Abläufe**, kein zusätzlicher Cronjob nötig, beides läuft über `schedule:run`:
+
+| Zeitplan | Befehl | Zweck |
+|----------|--------|-------|
+| alle 5 Minuten | `climate:check-pending` | fragt offene Abrufe beim CDS ab, lädt fertige Ergebnisse, bricht Abrufe nach 48 Stunden ab |
+| am 10. jedes Monats, 03:00 UTC | `climate:update` | holt für jeden Ort mit Klimadaten die fehlenden Monate und die letzten 3 Monate neu, rechnet und pusht bei Änderung |
+
+Die Jobs (`SubmitEra5Request`, `ProcessEra5Result`, `ComputeClimateNormals`) laufen auf der Queue `default` und bleiben unter 85 Sekunden. Ohne laufenden Queue-Worker bleiben Abrufe auf „Abgeschickt“ stehen und laufen nach 48 Stunden in die Zeitüberschreitung.
+
+**Von Hand** (immer `php8.3`):
+
+```bash
+php8.3 artisan climate:check-pending          # offene Abrufe sofort abfragen
+php8.3 artisan climate:update {key?}          # Nachhol-Lauf für alle Orte oder einen Ort
+php8.3 artisan climate:reimport {key}         # gespeicherte Dateien neu einlesen und rechnen, ohne Download
+php8.3 artisan travel:push {key?} --dry-run   # JSON für WordPress ansehen
+php8.3 artisan travel:push {key?}             # an WordPress senden
+```
+
+**Speicher:** Die ZIP-Dateien liegen unter `storage/app/climate/{key}/{land|sea}/` und werden für `climate:reimport` aufbewahrt. Ein vollständiger Abruf ab 1991 braucht etwa 4 MB je Ort (Land) plus unter 1 MB (Meer), jeder Monatslauf einige hundert KB.
+
+**Release-Reihenfolge:** Nach jeder Berechnung mit Status „OK“ oder „Freigegeben“ pusht Travelworker automatisch an `WORDPRESS_DE_API_URL/places/{key}` und, wenn `WORDPRESS_EN_*` gesetzt ist, an `WORDPRESS_EN_API_URL/places/{key}` (je Sprache mit eigenem Kategorie-Slug; eine nicht konfigurierte Sprache wird übersprungen). Dieser Endpunkt kommt mit dem Reisezeit-Modul des Plugins (Teil B). Bis das Plugin live ist, schlägt jeder Push mit `404` fehl und meldet sich in der Glocke. Daten werden dabei nicht verloren, sie gehen beim nächsten Push mit. Deshalb live erst Klimadaten abrufen, wenn das Plugin-Modul ausgerollt ist.
+
+**Nach dem Plugin-Update** (Attraction Manager, eniky-travel) auf beiden Sites den WP-Rocket-Cache komplett leeren, inklusive verkleinerter CSS/JS-Dateien („Cache leeren“ in der Admin-Leiste je Site). Sonst liefert Rocket noch die alte `reisezeit.css` aus (bei der Abnahme B8 am 14.12.2026 lokal so passiert).
+
+**Lokal** laufen Queue und Scheduler nicht von selbst. Zum Testen in zwei Terminals im Projektordner `php artisan queue:listen` und `php artisan schedule:work` starten; sonst bleibt ein Abruf auf „Abgeschickt“ stehen.
+
 ## Nach einem Deploy prüfen
 
 ```bash

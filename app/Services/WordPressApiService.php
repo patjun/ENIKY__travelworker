@@ -21,6 +21,11 @@ class WordPressApiService
 
     private int $maxRetries = 3;
 
+    /**
+     * Three attempts must fit into a queue job of 85 seconds.
+     */
+    private const PLACE_PUSH_TIMEOUT = 20;
+
     public function __construct(string $language)
     {
         $this->language = $language;
@@ -203,6 +208,32 @@ class WordPressApiService
         }
 
         return $response->json();
+    }
+
+    /**
+     * Send the travel season data of a place; the plugin creates or updates its pages by key.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function pushPlace(string $key, array $payload): array
+    {
+        return $this->executeWithRetry(function () use ($key, $payload) {
+            $response = Http::timeout(self::PLACE_PUSH_TIMEOUT)
+                ->withBasicAuth($this->username, $this->password)
+                ->acceptJson()
+                ->post("{$this->apiUrl}/places/{$key}", $payload);
+
+            if (! $response->successful()) {
+                Log::error("WordPress API place push failed ({$this->language})", [
+                    'key' => $key,
+                    'status' => $response->status(),
+                    'body' => mb_substr($response->body(), 0, 1000),
+                ]);
+                $response->throw();
+            }
+
+            return $response->json() ?? [];
+        });
     }
 
     /**

@@ -1,0 +1,56 @@
+{
+  "version": "0.1.20261210",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "time": "0.8574 sec.",
+  "cost": 0.00015,
+  "tasks_count": 1,
+  "tasks_error": 0,
+  "tasks": [
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "time": "0.7793 sec.",
+      "cost": 0.00015,
+      "result_count": 1,
+      "path": [
+        "v3",
+        "on_page",
+        "instant_pages"
+      ],
+      "data": {
+        "api": "on_page",
+        "function": "instant_pages",
+        "url": "https://www.getyourguide.de/berlin-l17/berlin-bootstour-spreefahrt-mit-ausblicken-auf-sehenswurdigkeiten-t999999999/",
+        "enable_javascript": false
+      },
+      "result": [
+        {
+          "crawl_progress": "finished",
+          "crawl_status": null,
+          "crawl_gateway_address": "168.119.141.170",
+          "items_count": 1,
+          "items": [
+            {
+              "resource_type": "broken",
+              "status_code": 404,
+              "location": null,
+              "url": "https://www.getyourguide.com/de-de/berlin-l17/berlin-bootstour-spreefahrt-mit-ausblicken-auf-sehenswurdigkeiten-t999999999/",
+              "fetch_time": "2026-12-12 21:25:24 +00:00",
+              "checks": {
+                "is_redirect": false,
+                "is_4xx_code": true,
+                "is_5xx_code": false,
+                "is_broken": true
+              },
+              "size": 206198,
+              "server": "cloudflare",
+              "media_type": "text/html"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

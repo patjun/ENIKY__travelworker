@@ -6,6 +6,7 @@ Dieses Repo (Laravel/Filament) und das WordPress-Plugin `../ENIKY__travelworker_
 - Das Plugin speichert und gibt aus: Shortcodes, JSON-LD, Widget-CSS (`widgets.scss`) und JS (z. B. „Heute“ bei den Öffnungszeiten).
 - Änderungen an Markup oder Klassennamen (`am-*`) der Widgets, an Feldern oder an der API müssen in beiden Repos abgestimmt werden. Die CSS-Kopie in der Admin-Vorschau (`AttractionResource`) muss zum Plugin-CSS passen.
 - Getrennte Git-Repos und eigene Commits/PRs pro Repo.
+- Der Recherche-Prompt (`resources/views/prompts/travel-season-research.blade.php`, `ResearchPromptBuilder`) fragt die Redaktionsfelder der Reisezeit-Seiten ab. Ändern sich diese Felder in eniky-travel (`inc/reisezeit/`), muss die Vorlage mitziehen.
 
 <laravel-boost-guidelines>
 === foundation rules ===
