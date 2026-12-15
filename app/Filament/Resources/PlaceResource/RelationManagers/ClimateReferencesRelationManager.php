@@ -17,11 +17,11 @@ class ClimateReferencesRelationManager extends RelationManager
 {
     protected static string $relationship = 'climateReferences';
 
-    protected static ?string $title = 'Referenzwerte 1991–2020';
+    protected static ?string $title = 'Prüfwerte 1991–2020';
 
-    protected static ?string $modelLabel = 'Referenzwert';
+    protected static ?string $modelLabel = 'Prüfwert';
 
-    protected static ?string $pluralModelLabel = 'Referenzwerte';
+    protected static ?string $pluralModelLabel = 'Prüfwerte';
 
     public function form(Form $form): Form
     {
@@ -54,6 +54,7 @@ class ClimateReferencesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->description('Feste Vergleichswerte, nicht auf der Website. Jede neue Berechnung des Mittels 1991–2020 wird mit diesen Werten verglichen. Weicht eine Temperatur um mehr als 2 °C oder der Niederschlag um mehr als 25 % ab, steht der Status auf „Prüfen“. Übernommen beim Freigeben oder mit „Referenzwerte ergänzen“, oder von Hand mit Quelle eingetragen.')
             ->columns([
                 Tables\Columns\TextColumn::make('month')
                     ->label('Monat')

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PlaceResource\Pages;
 
+use App\Enums\ClimateMetric;
 use App\Enums\ClimateStatus;
 use App\Enums\TravelSeason;
 use App\Filament\Resources\PlaceResource;
@@ -145,6 +146,23 @@ class EditPlace extends EditRecord
 
                     Notification::make()->title('Klimadaten freigegeben')->success()->send();
                 }),
+            Actions\Action::make('completeReferences')
+                ->label('Referenzwerte ergänzen')
+                ->icon('heroicon-o-plus-circle')
+                ->color('gray')
+                ->visible(fn (Place $record, ClimateDataService $climateData): bool => $record->climate_status !== ClimateStatus::Review
+                    && PlaceResource::canEdit($record)
+                    && $climateData->missingReferenceMetrics($record) !== [])
+                ->requiresConfirmation()
+                ->modalHeading('Referenzwerte ergänzen?')
+                ->modalDescription(fn (Place $record, ClimateDataService $climateData): string => 'Für '.static::metricNames($climateData->missingReferenceMetrics($record))
+                    .' gibt es noch keine Referenzwerte. Die berechneten Werte 1991–2020 werden übernommen, damit spätere Berechnungen auch dagegen geprüft werden. Vorhandene Referenzwerte bleiben unverändert.')
+                ->action(function (Place $record, ClimateDataService $climateData): void {
+                    $metrics = $climateData->missingReferenceMetrics($record);
+                    $climateData->completeReferences($record);
+
+                    Notification::make()->title('Referenzwerte ergänzt: '.static::metricNames($metrics))->success()->send();
+                }),
             Actions\DeleteAction::make(),
         ];
     }
@@ -160,5 +178,13 @@ class EditPlace extends EditRecord
             .e($prompt)
             .'</pre></div>'
         );
+    }
+
+    /**
+     * @param  list<ClimateMetric>  $metrics
+     */
+    protected static function metricNames(array $metrics): string
+    {
+        return implode(', ', array_map(fn (ClimateMetric $metric): string => $metric->label(), $metrics));
     }
 }

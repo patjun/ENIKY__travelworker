@@ -157,6 +157,61 @@ class PlaceResourceTest extends TestCase
             ->assertActionHidden('releaseClimate');
     }
 
+    /**
+     * Place with computed 1991–2020 values incl. water, but references only from before the sea point existed.
+     */
+    private function placeWithoutSeaReferences(ClimateStatus $status): Place
+    {
+        $place = Place::factory()->create(['climate_status' => $status]);
+        $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 8, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 27.1, 'temp_min' => 23.2, 'precip_mm' => 18.5, 'rain_days' => 2, 'sea_temp' => 25.9, 'missing_years' => [],
+        ]);
+        foreach ([ClimateMetric::TempMax, ClimateMetric::TempMin, ClimateMetric::PrecipMm] as $metric) {
+            $place->climateReferences()->create(['month' => 8, 'metric' => $metric, 'value' => 20, 'source' => 'Freigabe']);
+        }
+
+        return $place;
+    }
+
+    public function test_editor_can_complete_missing_references_while_status_is_ok(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = $this->placeWithoutSeaReferences(ClimateStatus::Ok);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionVisible('completeReferences')
+            ->callAction('completeReferences')
+            ->assertNotified('Referenzwerte ergänzt: Wassertemperatur (°C)');
+
+        $this->assertSame(4, $place->climateReferences()->count());
+        $this->assertSame(ClimateStatus::Ok, $place->refresh()->climate_status);
+    }
+
+    public function test_complete_references_is_hidden_without_gaps_or_in_review(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $complete = $this->placeWithoutSeaReferences(ClimateStatus::Released);
+        $complete->climateReferences()->create(['month' => 8, 'metric' => ClimateMetric::SeaTemp, 'value' => 25, 'source' => 'Freigabe']);
+
+        Livewire::test(EditPlace::class, ['record' => $complete->getRouteKey()])
+            ->assertActionHidden('completeReferences');
+
+        Livewire::test(EditPlace::class, ['record' => $this->placeWithoutSeaReferences(ClimateStatus::Review)->getRouteKey()])
+            ->assertActionHidden('completeReferences')
+            ->assertActionVisible('releaseClimate');
+    }
+
+    public function test_reference_tab_is_called_check_values_and_explains_itself(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        Livewire::test(ClimateReferencesRelationManager::class, ['ownerRecord' => $place, 'pageClass' => EditPlace::class])
+            ->assertSee('Prüfwerte 1991–2020')
+            ->assertSee('Jede neue Berechnung des Mittels 1991–2020 wird mit diesen Werten verglichen');
+    }
+
     public function test_editor_can_start_a_climate_fetch_once(): void
     {
         Queue::fake();
