@@ -1,0 +1,129 @@
+# Reisezeit-Seiten für einen Ort anlegen
+
+Ablauf von „neuer Ort“ bis zu den fünf veröffentlichten Seiten je Sprache:
+Übersicht („Beste Reisezeit für …“) und Frühling, Sommer, Herbst, Winter.
+Deutsch auf vonortzuort.reisen, Englisch auf fromplacetoplace.travel.
+
+Daten wie Klima, Monatsbewertungen, Events und Touren pflegst du in **Travelworker**.
+Texte und Redaktionsfelder pflegst du in **WordPress** auf der jeweiligen Seite.
+
+## 1. Ort in Travelworker anlegen
+
+Places Management → **Reisezeit-Orte** → Neu.
+
+| Feld | Hinweis |
+|---|---|
+| Schlüssel | z. B. `korfu`. Nicht mehr ändern, WordPress verknüpft die Seiten darüber. |
+| Land, Name (DE), Name (EN), Zeitzone | |
+| WordPress-Kategorie DE / EN (Slug) | Nur der Slug der Ortskategorie, z. B. `korfu` bzw. `corfu`, nicht `griechenland/korfu`. Die Kategorie muss in WordPress schon existieren. |
+| Koordinaten Land / Meer | **Koordinaten suchen** trägt den Landpunkt ein (OpenStreetMap, sucht mit Name (EN) und Land). Danach auf der Karte „Landpunkt“ prüfen und die Karte „Meerpunkt“ ins Wasser schieben, einige Kilometer vor die Küste. Die Kartenmitte ist jeweils der Punkt. Ohne Meerpunkt gibt es keine Wassertemperatur und keine Baden-Ampel. |
+| Anbieter | Viator-Destination-ID, GetYourGuide-Umkreis, nur für die Tourensuche. |
+
+## 2. Klimadaten abrufen
+
+Kopfzeile → **Klimadaten abrufen**. Das Ergebnis kommt als Meldung in die Glocke.
+
+- Status **OK**: Die Daten gehen automatisch an beide WordPress-Seiten.
+- Status **Prüfen**: Die Werte und die „Hinweise der Prüfung“ ansehen, dann **Freigeben**.
+  Erst danach werden die Klimawerte gesendet.
+
+Kommt „CDSAPI_KEY is not set“, obwohl der Schlüssel in der `.env` steht, muss der Server
+`config:cache` und `queue:restart` ausführen (siehe DEPLOYMENT.md).
+
+## 3. Recherche mit der KI
+
+Kopfzeile → **WordPress** → **Recherche-Prompt**. Dort Sprache, Reisejahr und Seiten wählen
+und auf **Kopieren** klicken. Den Prompt in Claude einfügen.
+
+Die Antwort ist Rohmaterial, gegliedert in vier Teile:
+
+- **A**: Daten für Travelworker, nämlich Monatsbewertungen und Events.
+- **B**: Felder der Übersichtsseite.
+- **C**: Felder der Jahreszeiten-Seiten.
+- **D**: Hinweise und Quellen.
+
+Jedes Feld steht mit seinem Schlüssel da, z. B. `et_verdict`.
+
+Prüfen, bevor etwas übernommen wird:
+
+- Hat jede Zahl eine Quelle? Stichproben bei Preisen, Terminen und Fährzeiten.
+- Sind die Termine für das Reisejahr richtig? Das gilt besonders für bewegliche Feste wie das orthodoxe Ostern.
+- Was die Antwort mit „Von der Redaktion“ markiert, also eigene Erfahrungen, Fotos, Hotel- und Tourauswahl, schreibst du selbst.
+
+Die englischen Seiten brauchen einen eigenen Prompt mit Sprache Englisch. Teil A kommt nur einmal
+nach Travelworker, nicht doppelt.
+
+## 4. Teil A in Travelworker eintragen
+
+Auf der Bearbeitungsseite des Orts, unten:
+
+- **Monatsbewertungen**: je Monat Wetter, Baden und Andrang.
+- **Events**: Titel DE und EN, Beginn und Ende.
+
+Danach **WordPress** → **An WordPress senden**. Das schickt Ort, Klima, Bewertungen und Events
+an beide Seiten.
+
+## 5. Touren (optional)
+
+Reiter **Touren** → Jahreszeit wählen:
+
+- **Touren suchen**: Viator und GetYourGuide durchsuchen, das braucht die API-Schlüssel. Viator funktioniert live erst mit dem Produktionsschlüssel.
+- **GYG-Tour hinzufügen**: Eine GetYourGuide-Tour von Hand mit Adresse und Titel je Sprache anlegen.
+
+Die Touren werden nachts geprüft. Ändert sich ihr Status, sendet Travelworker selbst.
+
+## 6. Seiten in WordPress anlegen
+
+Auf vonortzuort.reisen: **Reisezeiten** → **Reisezeit-Seite hinzufügen**. Das fünfmal machen,
+für Übersicht, Frühling, Sommer, Herbst und Winter.
+
+1. Titel eintragen, z. B. „Korfu im Herbst“ oder „Beste Reisezeit für Korfu“.
+2. In der Box **Reisezeit** den **Ort** und die **Saison** wählen. Steht beim Ort „(not pushed)“,
+   fehlt Schritt 2 oder 4.
+3. Den Editor-Inhalt füllen. Das ist die Einleitung.
+4. Die Redaktionsfelder aus Teil B bzw. C übertragen. Die Schlüssel aus der KI-Antwort
+   entsprechen den Feldern der Box.
+5. Beitragsbild, Auszug und Yoast-Titel bzw. Beschreibung setzen.
+6. Vorschau ansehen und veröffentlichen.
+
+Das passiert automatisch:
+
+- **Kategorie und URL** kommen aus dem Ort, z. B. `/griechenland/korfu/reisezeit/herbst/`.
+  Die Kategorie nicht von Hand ändern.
+- **Klimawerte, Monatsbewertungen, Events und Touren** kommen aus Travelworker.
+- **Kampagnen-ID** für Partnerlinks, z. B. `korfuherbst`.
+- Je Ort und Saison darf nur **eine** Seite veröffentlicht sein. Eine zweite fällt auf
+  „Entwurf“ zurück, mit Hinweis.
+
+Warnungen in der Box:
+
+| Warnung | Bedeutung |
+|---|---|
+| Travelworker has not pushed this place … | Ort noch nicht gesendet (Schritt 2 bzw. 4). |
+| … no category slug for this place | Kategorie-Slug fehlt in Travelworker. |
+| The category pushed … does not exist | Slug passt zu keiner Kategorie dieser Site. |
+
+## 7. Englische Seiten
+
+Dasselbe auf fromplacetoplace.travel mit dem englischen Prompt. Die URL sieht dann so aus:
+`/…/corfu/best-time-to-visit/autumn/`.
+
+Beim Veröffentlichen verknüpft das Plugin die Seite über MultilingualPress mit der deutschen
+Seite gleichen Orts und gleicher Saison. Daraus entsteht hreflang. Das geschieht nur, wenn
+beide Seiten veröffentlicht sind und noch keine Übersetzung haben.
+
+## 8. Kontrolle nach dem Veröffentlichen
+
+- Die URL und die Breadcrumb stimmen.
+- Klimatabelle, Monatsampel und Events sind zu sehen.
+- Die Links zwischen Übersicht und Jahreszeiten funktionieren.
+- hreflang DE und EN steht im Quelltext.
+- FAQ-Schema prüfen, z. B. mit dem Rich-Results-Test.
+
+## Später ändern
+
+- Klima, Bewertungen, Events: in Travelworker ändern und auf **An WordPress senden** klicken.
+  Die Seiten zeigen den neuen Stand, das Änderungsdatum für Google zieht mit.
+- Kategorie-Slug ändern: Alle Seiten des Orts bekommen eine neue URL, **ohne Weiterleitung**.
+  Die Weiterleitung muss dann von Hand angelegt werden.
+- Neues Reisejahr: neuen Prompt mit dem neuen Jahr erzeugen, Termine und Preise abgleichen.
