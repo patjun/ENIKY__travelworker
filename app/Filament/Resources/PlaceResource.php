@@ -160,13 +160,13 @@ class PlaceResource extends Resource
                                 ->helperText('Karte verschieben: Die Mitte wird als Landpunkt übernommen.'),
                         ])
                             ->visible(fn (Get $get): bool => filled($get('land_lat')) && filled($get('land_lon')))
-                            ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript()]),
+                            ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript().'; '.MapPicker::ctrlWheelZoomScript()]),
                         Forms\Components\Group::make([
                             static::pointMap('sea_map', 'Meerpunkt', 'sea', '#2563eb')
                                 ->helperText('Karte verschieben, bis die Mitte einige Kilometer vor der Küste im Wasser liegt. Die Mitte wird als Meerpunkt übernommen. Ohne Meerpunkt startet die Karte am Landpunkt.'),
                         ])
                             ->visible(fn (Get $get): bool => filled($get('land_lat')) && filled($get('land_lon')))
-                            ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript()]),
+                            ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript().'; '.MapPicker::ctrlWheelZoomScript()]),
                     ]),
                 Forms\Components\Section::make('Anbieter')
                     ->columns(3)
@@ -188,7 +188,7 @@ class PlaceResource extends Resource
     /**
      * Map whose centre is the land or sea point ("$prefix"_lat/_lon). Its group is only shown once a land
      * point exists, so it never opens at 0/0 or asks the browser for its location. The mouse wheel scrolls
-     * the page instead of zooming, and the isolated stacking context keeps Leaflet's high z-indexes below
+     * the page; Ctrl or Cmd plus wheel zooms (MapPicker::ctrlWheelZoomScript()), and the isolated stacking context keeps Leaflet's high z-indexes below
      * Filament's slide-overs and modals.
      */
     protected static function pointMap(string $name, string $label, string $prefix, string $markerColor): Map

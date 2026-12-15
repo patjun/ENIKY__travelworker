@@ -20,4 +20,29 @@ class MapPicker
             ."if (entries.at(-1).intersectionRatio > 0 && ! picker.map && map.classList.contains('leaflet-container')) { picker.createMap(map) } "
             .'}, { threshold: 0.01 }).observe(map)';
     }
+
+    /**
+     * Alpine x-init script for a wrapper around one map whose Leaflet scrollWheelZoom is off: Ctrl or Cmd
+     * plus mouse wheel zooms around the centre (a trackpad pinch sends the same), a plain wheel scrolls the
+     * page and briefly shows how to zoom. Wheel deltas are summed so a trackpad does not zoom per pixel.
+     */
+    public static function ctrlWheelZoomScript(string $hint = 'Zum Zoomen Strg bzw. ⌘ gedrückt halten und scrollen'): string
+    {
+        return '{ '
+            ."const box = \$el.querySelector('[x-ref=map]'); "
+            ."const hint = document.createElement('div'); "
+            .'hint.textContent = '.json_encode($hint, JSON_UNESCAPED_UNICODE).'; '
+            ."hint.style.cssText = 'position:absolute;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem;text-align:center;background:rgba(17,24,39,.5);color:#fff;font-size:15px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s'; "
+            .'box.appendChild(hint); '
+            .'let hideHint = null; let wheelSum = 0; '
+            ."box.addEventListener('wheel', (event) => { "
+            .'const map = Alpine.$data(box.parentElement).map; '
+            .'if (! map) { return } '
+            .'if (event.ctrlKey || event.metaKey) { '
+            .'event.preventDefault(); wheelSum += event.deltaY; '
+            .'if (Math.abs(wheelSum) >= 60) { map.setZoom(map.getZoom() + (wheelSum < 0 ? 1 : -1)); wheelSum = 0 } '
+            .'return } '
+            ."hint.style.opacity = '1'; clearTimeout(hideHint); hideHint = setTimeout(() => { hint.style.opacity = '0' }, 1200) "
+            .'}, { passive: false }) }';
+    }
 }

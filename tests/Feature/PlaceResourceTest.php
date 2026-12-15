@@ -404,6 +404,17 @@ class PlaceResourceTest extends TestCase
             ->assertSet('data.sea_lat', null);
     }
 
+    public function test_maps_zoom_with_ctrl_and_wheel_and_explain_it_on_plain_scrolling(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create(['land_lat' => 39.62, 'land_lon' => 19.92]);
+
+        $this->get(PlaceResource::getUrl('edit', ['record' => $place]))
+            ->assertSuccessful()
+            ->assertSee('event.ctrlKey || event.metaKey', false)
+            ->assertSee('Zum Zoomen Strg bzw. ⌘ gedrückt halten und scrollen', false);
+    }
+
     public function test_maps_zoom_only_with_buttons_and_stay_below_overlays(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
