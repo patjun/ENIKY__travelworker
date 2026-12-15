@@ -294,6 +294,18 @@ class PlaceResourceTest extends TestCase
             ->assertHasFormErrors(['wp_category_slug', 'wp_category_slug_en']);
     }
 
+    public function test_category_slug_help_explains_the_slug_is_not_the_category_path(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        Livewire::test(CreatePlace::class)
+            ->assertFormFieldExists('wp_category_slug', fn ($field): bool => str_contains((string) $field->getHelperText(), 'nicht griechenland/korfu'))
+            ->assertFormFieldExists('wp_category_slug_en', fn ($field): bool => str_contains((string) $field->getHelperText(), 'nicht greece/corfu'))
+            ->fillForm(array_merge($this->validPlaceData(), ['wp_category_slug' => 'griechenland/korfu']))
+            ->call('create')
+            ->assertHasFormErrors(['wp_category_slug']);
+    }
+
     public function test_key_must_be_unique(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
