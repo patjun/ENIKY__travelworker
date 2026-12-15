@@ -18,6 +18,13 @@ use LogicException;
  */
 class ClimateDataService
 {
+    /**
+     * Metrics that get reference values, in the order of the table.
+     *
+     * @var list<ClimateMetric>
+     */
+    private const REFERENCE_METRICS = [ClimateMetric::TempMax, ClimateMetric::TempMin, ClimateMetric::PrecipMm, ClimateMetric::SeaTemp];
+
     private const UPSERT_CHUNK = 1000;
 
     /**
@@ -126,6 +133,45 @@ class ClimateDataService
     }
 
     /**
+     * Metrics with computed 1991–2020 values but no reference at all, e.g. the water temperature of a place
+     * whose sea point was added after the release.
+     *
+     * @return list<ClimateMetric>
+     */
+    public function missingReferenceMetrics(Place $place): array
+    {
+        $normals = $place->climateNormals()->where('period', ClimateNormal::PERIOD_REFERENCE)->get();
+        $referenced = $place->climateReferences()->pluck('metric')->map(fn (ClimateMetric $metric): string => $metric->value)->unique()->all();
+
+        return array_values(array_filter(
+            self::REFERENCE_METRICS,
+            fn (ClimateMetric $metric): bool => ! in_array($metric->value, $referenced, true)
+                && $normals->contains(fn (ClimateNormal $normal): bool => $normal->{$metric->value} !== null),
+        ));
+    }
+
+    /**
+     * Adopts the computed 1991–2020 values of the missing metrics as references. Existing references and the
+     * climate status stay as they are.
+     *
+     * @return int Number of references created.
+     */
+    public function completeReferences(Place $place): int
+    {
+        $metrics = $this->missingReferenceMetrics($place);
+
+        if ($metrics === []) {
+            return 0;
+        }
+
+        return DB::transaction(fn (): int => $this->adoptReferences(
+            $place,
+            $metrics,
+            'Berechnet 1991–2020, ergänzt am '.now()->format('d.m.Y'),
+        ));
+    }
+
+    /**
      * Approves the current computation and adopts its 1991–2020 values as references, so the next run with the same data is ok.
      */
     public function release(Place $place): void
@@ -135,25 +181,38 @@ class ClimateDataService
         }
 
         DB::transaction(function () use ($place): void {
-            $source = 'Berechnet 1991–2020, übernommen bei Freigabe am '.now()->format('d.m.Y');
-            $normals = $place->climateNormals()->where('period', ClimateNormal::PERIOD_REFERENCE)->get();
-
-            foreach ($normals as $normal) {
-                foreach ([ClimateMetric::TempMax, ClimateMetric::TempMin, ClimateMetric::PrecipMm, ClimateMetric::SeaTemp] as $metric) {
-                    $value = $normal->{$metric->value};
-
-                    if ($value === null) {
-                        continue;
-                    }
-
-                    $place->climateReferences()->updateOrCreate(
-                        ['month' => $normal->month, 'metric' => $metric],
-                        ['value' => $value, 'source' => $source],
-                    );
-                }
-            }
+            $this->adoptReferences($place, self::REFERENCE_METRICS, 'Berechnet 1991–2020, übernommen bei Freigabe am '.now()->format('d.m.Y'));
 
             $place->update(['climate_status' => ClimateStatus::Released]);
         });
+    }
+
+    /**
+     * Writes the computed 1991–2020 values of the given metrics as references.
+     *
+     * @param  list<ClimateMetric>  $metrics
+     * @return int Number of references written.
+     */
+    private function adoptReferences(Place $place, array $metrics, string $source): int
+    {
+        $written = 0;
+
+        foreach ($place->climateNormals()->where('period', ClimateNormal::PERIOD_REFERENCE)->get() as $normal) {
+            foreach ($metrics as $metric) {
+                $value = $normal->{$metric->value};
+
+                if ($value === null) {
+                    continue;
+                }
+
+                $place->climateReferences()->updateOrCreate(
+                    ['month' => $normal->month, 'metric' => $metric],
+                    ['value' => $value, 'source' => $source],
+                );
+                $written++;
+            }
+        }
+
+        return $written;
     }
 }

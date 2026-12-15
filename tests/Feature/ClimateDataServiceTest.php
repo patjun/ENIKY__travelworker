@@ -188,4 +188,40 @@ class ClimateDataServiceTest extends TestCase
 
         app(ClimateDataService::class)->release($place);
     }
+
+    public function test_complete_references_adds_only_metrics_without_any_reference(): void
+    {
+        $place = Place::factory()->create(['climate_status' => ClimateStatus::Ok]);
+        foreach ([1, 2] as $month) {
+            $place->climateNormals()->create([
+                'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => $month, 'year_from' => 1991, 'year_to' => 2020,
+                'temp_max' => 12.0, 'temp_min' => 8.0, 'precip_mm' => 140.0, 'rain_days' => 13, 'sea_temp' => 15.4, 'missing_years' => [],
+            ]);
+        }
+        $place->climateReferences()->create(['month' => 1, 'metric' => ClimateMetric::TempMax, 'value' => 11.0, 'source' => 'Station']);
+        $service = app(ClimateDataService::class);
+
+        $this->assertSame([ClimateMetric::TempMin, ClimateMetric::PrecipMm, ClimateMetric::SeaTemp], $service->missingReferenceMetrics($place));
+
+        $this->assertSame(6, $service->completeReferences($place));
+
+        $this->assertSame(7, $place->climateReferences()->count());
+        $this->assertSame(1, $place->climateReferences()->where('metric', 'temp_max')->count());
+        $this->assertEqualsWithDelta(11.0, $place->climateReferences()->where('metric', 'temp_max')->value('value'), 0.001);
+        $this->assertEqualsWithDelta(15.4, $place->climateReferences()->where('month', 2)->where('metric', 'sea_temp')->value('value'), 0.001);
+        $this->assertStringStartsWith('Berechnet 1991–2020, ergänzt am ', $place->climateReferences()->where('metric', 'sea_temp')->value('source'));
+        $this->assertSame(ClimateStatus::Ok, $place->refresh()->climate_status);
+        $this->assertSame([], $service->missingReferenceMetrics($place));
+    }
+
+    public function test_metrics_without_computed_values_are_not_missing(): void
+    {
+        $place = Place::factory()->create();
+        $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 1, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 12.0, 'temp_min' => 8.0, 'precip_mm' => 140.0, 'rain_days' => 13, 'sea_temp' => null, 'missing_years' => [],
+        ]);
+
+        $this->assertNotContains(ClimateMetric::SeaTemp, app(ClimateDataService::class)->missingReferenceMetrics($place));
+    }
 }

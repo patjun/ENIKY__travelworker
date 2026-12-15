@@ -157,6 +157,61 @@ class PlaceResourceTest extends TestCase
             ->assertActionHidden('releaseClimate');
     }
 
+    /**
+     * Place with computed 1991–2020 values incl. water, but references only from before the sea point existed.
+     */
+    private function placeWithoutSeaReferences(ClimateStatus $status): Place
+    {
+        $place = Place::factory()->create(['climate_status' => $status]);
+        $place->climateNormals()->create([
+            'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => 8, 'year_from' => 1991, 'year_to' => 2020,
+            'temp_max' => 27.1, 'temp_min' => 23.2, 'precip_mm' => 18.5, 'rain_days' => 2, 'sea_temp' => 25.9, 'missing_years' => [],
+        ]);
+        foreach ([ClimateMetric::TempMax, ClimateMetric::TempMin, ClimateMetric::PrecipMm] as $metric) {
+            $place->climateReferences()->create(['month' => 8, 'metric' => $metric, 'value' => 20, 'source' => 'Freigabe']);
+        }
+
+        return $place;
+    }
+
+    public function test_editor_can_complete_missing_references_while_status_is_ok(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = $this->placeWithoutSeaReferences(ClimateStatus::Ok);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->assertActionVisible('completeReferences')
+            ->callAction('completeReferences')
+            ->assertNotified('Referenzwerte ergänzt: Wassertemperatur (°C)');
+
+        $this->assertSame(4, $place->climateReferences()->count());
+        $this->assertSame(ClimateStatus::Ok, $place->refresh()->climate_status);
+    }
+
+    public function test_complete_references_is_hidden_without_gaps_or_in_review(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $complete = $this->placeWithoutSeaReferences(ClimateStatus::Released);
+        $complete->climateReferences()->create(['month' => 8, 'metric' => ClimateMetric::SeaTemp, 'value' => 25, 'source' => 'Freigabe']);
+
+        Livewire::test(EditPlace::class, ['record' => $complete->getRouteKey()])
+            ->assertActionHidden('completeReferences');
+
+        Livewire::test(EditPlace::class, ['record' => $this->placeWithoutSeaReferences(ClimateStatus::Review)->getRouteKey()])
+            ->assertActionHidden('completeReferences')
+            ->assertActionVisible('releaseClimate');
+    }
+
+    public function test_reference_tab_is_called_check_values_and_explains_itself(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create();
+
+        Livewire::test(ClimateReferencesRelationManager::class, ['ownerRecord' => $place, 'pageClass' => EditPlace::class])
+            ->assertSee('Prüfwerte 1991–2020')
+            ->assertSee('Jede neue Berechnung des Mittels 1991–2020 wird mit diesen Werten verglichen');
+    }
+
     public function test_editor_can_start_a_climate_fetch_once(): void
     {
         Queue::fake();
@@ -402,6 +457,34 @@ class PlaceResourceTest extends TestCase
             ->assertSet('data.sea_map', ['lat' => 39.7, 'lng' => 19.8])
             ->set('data.sea_map', ['lat' => 39.7, 'lng' => 19.8])
             ->assertSet('data.sea_lat', null);
+    }
+
+    public function test_maps_zoom_with_ctrl_and_wheel_and_explain_it_on_plain_scrolling(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+        $place = Place::factory()->create(['land_lat' => 39.62, 'land_lon' => 19.92]);
+
+        $this->get(PlaceResource::getUrl('edit', ['record' => $place]))
+            ->assertSuccessful()
+            ->assertSee('event.ctrlKey || event.metaKey', false)
+            ->assertSee('Zum Zoomen Strg bzw. ⌘ gedrückt halten und scrollen', false);
+    }
+
+    public function test_maps_zoom_only_with_buttons_and_stay_below_overlays(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        $component = Livewire::test(CreatePlace::class)->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92]);
+
+        foreach (['land_map', 'sea_map'] as $map) {
+            $component->assertFormFieldExists($map, function ($field): bool {
+                $controls = json_decode($field->getMapConfig(), true)['controls'];
+
+                return $controls['scrollWheelZoom'] === false
+                    && $controls['zoomControl'] === true
+                    && str_contains($field->getExtraStyle(), 'isolation: isolate');
+            });
+        }
     }
 
     public function test_typing_coordinates_moves_the_maps(): void

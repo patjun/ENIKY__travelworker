@@ -62,7 +62,7 @@ class AttractionResource extends Resource
                 ->tabs([
                     Forms\Components\Tabs\Tab::make('Location')
                         ->label('📍 Location & Address')
-                        ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript()])
+                        ->extraAttributes(['x-init' => MapPicker::buildWhenVisibleScript().'; '.MapPicker::ctrlWheelZoomScript()])
                         ->schema([
                             Forms\Components\Grid::make(2)
                                 ->schema([
@@ -271,7 +271,7 @@ class AttractionResource extends Resource
                                                 ->zoom(13)
                                                 ->detectRetina()
                                                 ->extraTileControl([])
-                                                ->extraStyles(['min-height: 60vh'])
+                                                ->extraStyles(['min-height: 60vh', 'isolation: isolate'])
                                                 ->extraControl([
                                                     'zoomDelta' => 1,
                                                     'zoomSnap' => 2,
