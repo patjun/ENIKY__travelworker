@@ -187,7 +187,9 @@ class PlaceResource extends Resource
 
     /**
      * Map whose centre is the land or sea point ("$prefix"_lat/_lon). Its group is only shown once a land
-     * point exists, so it never opens at 0/0 or asks the browser for its location.
+     * point exists, so it never opens at 0/0 or asks the browser for its location. The mouse wheel scrolls
+     * the page instead of zooming, and the isolated stacking context keeps Leaflet's high z-indexes below
+     * Filament's slide-overs and modals.
      */
     protected static function pointMap(string $name, string $label, string $prefix, string $markerColor): Map
     {
@@ -219,7 +221,8 @@ class PlaceResource extends Resource
             ->tilesUrl('https://tile.openstreetmap.de/{z}/{x}/{y}.png')
             ->zoom(10)
             ->detectRetina()
-            ->extraStyles(['min-height: 40vh']);
+            ->extraControl(['scrollWheelZoom' => false])
+            ->extraStyles(['min-height: 40vh', 'isolation: isolate']);
     }
 
     /**

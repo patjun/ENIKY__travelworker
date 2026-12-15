@@ -404,6 +404,23 @@ class PlaceResourceTest extends TestCase
             ->assertSet('data.sea_lat', null);
     }
 
+    public function test_maps_zoom_only_with_buttons_and_stay_below_overlays(): void
+    {
+        $this->actingAs($this->createUserWithRole('admin'));
+
+        $component = Livewire::test(CreatePlace::class)->fillForm(['land_lat' => 39.62, 'land_lon' => 19.92]);
+
+        foreach (['land_map', 'sea_map'] as $map) {
+            $component->assertFormFieldExists($map, function ($field): bool {
+                $controls = json_decode($field->getMapConfig(), true)['controls'];
+
+                return $controls['scrollWheelZoom'] === false
+                    && $controls['zoomControl'] === true
+                    && str_contains($field->getExtraStyle(), 'isolation: isolate');
+            });
+        }
+    }
+
     public function test_typing_coordinates_moves_the_maps(): void
     {
         $this->actingAs($this->createUserWithRole('admin'));
