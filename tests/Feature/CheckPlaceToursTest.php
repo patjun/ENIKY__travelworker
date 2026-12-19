@@ -143,6 +143,20 @@ class CheckPlaceToursTest extends TestCase
         $this->assertNotNull($english->fresh()->last_result_at_en);
     }
 
+    public function test_the_nightly_check_never_changes_the_edited_descriptions(): void
+    {
+        $place = $this->korfu();
+        $tour = $this->tour($place, 'T1', 1, ['description_de' => '<p>Eigener Text</p>']);
+        $this->fakeViator();
+
+        $this->runJob($place, 'de');
+
+        $tour->refresh();
+        $this->assertArrayHasKey('description', $tour->contentFor('de'));
+        $this->assertSame('<p>Eigener Text</p>', $tour->description_de);
+        $this->assertNull($tour->description_en);
+    }
+
     public function test_the_manual_budget_goes_only_to_tours_with_a_slot_in_the_language(): void
     {
         $place = $this->korfu();
