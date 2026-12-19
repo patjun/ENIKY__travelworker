@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Bell notifications about tours (D58, M3): running out of spare tours per season and language, and GYG checks that
+ * Bell notifications about tours (D58, M3): running out of spare tours per page and language (from the slots), and GYG checks that
  * have not given a definite result for weeks. The reported state lives in places.tour_alerts.
  */
 class TourAlertService
@@ -40,13 +40,13 @@ class TourAlertService
     {
         $notifications = DB::transaction(function () use ($place, $language): array {
             $locked = Place::query()->lockForUpdate()->findOrFail($place->id);
-            $tours = $locked->tours()->get();
+            $tours = $locked->tours()->with('slots')->get();
             $alerts = $locked->tour_alerts ?? [];
             $notifications = [];
 
             foreach (TravelSeason::cases() as $season) {
                 $key = "{$season->value}.{$language}";
-                $level = $this->level($tours->where('season', $season), $season, $language);
+                $level = $this->level($tours->filter(fn (PlaceTour $tour): bool => $tour->isOn($season, $language)), $season, $language);
 
                 if ($level === null) {
                     unset($alerts[$key]);

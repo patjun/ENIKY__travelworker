@@ -10,7 +10,7 @@ use App\Models\PlaceTour;
 use Illuminate\Support\Collection;
 
 /**
- * Renders the tour cards of one season page (C4, M2). Only the card articles: eniky-travel wraps them in its own
+ * Renders the tour cards of one season page in one language (C4, M2), from the tours placed there (D84, D85). Only the card articles: eniky-travel wraps them in its own
  * section, heading and card grid and prints the affiliate notice itself.
  *
  * German texts are fixed here, English comes from lang/en/tours.php. Partner links are built only here (D62).
@@ -47,6 +47,8 @@ class TourHtmlRenderer
      */
     public function render(Place $place, TravelSeason $season, string $language): ?string
     {
+        $place->loadMissing('tours.slots');
+
         $cards = $this->shownTours($place->tours, $season, $language)
             ->map(fn (PlaceTour $tour): string => $this->card($tour, $language));
 
@@ -114,6 +116,7 @@ class TourHtmlRenderer
         }
 
         $price = $this->price($content['price_from'] ?? null, $content['currency'] ?? null, $language);
+        $description = TourDescription::sanitize($tour->descriptionFor($language));
         $image = $this->imageUrl($content['image_url'] ?? null);
 
         return '<article class="et-rz-card">'
@@ -123,6 +126,7 @@ class TourHtmlRenderer
             .'<div class="et-rz-card__body">'
             .'<p class="et-rz-card__meta"><span class="et-rz-card__badge">'.e($tour->provider->label()).'</span></p>'
             .'<h3 class="et-rz-card__title">'.e($title).'</h3>'
+            .($description !== null ? '<div class="et-rz-card__description">'.$description.'</div>' : '')
             .($facts !== '' ? '<dl class="et-rz-card__facts">'.$facts.'</dl>' : '')
             .'<p class="et-rz-card__footer">'
             .($price !== null ? '<span class="et-rz-card__price">'.e($price).'</span>' : '')
