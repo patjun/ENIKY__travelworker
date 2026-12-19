@@ -8,6 +8,7 @@ use App\Models\PlaceTour;
 use App\Services\Tours\TourAlertService;
 use App\Services\Tours\TourCheckService;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -15,7 +16,8 @@ use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
- * Nightly check of all tours of a place in one language (C5, M3, O1): updates status, alerts and pushes on change.
+ * Nightly check of the tours of a place in one language (C5, M3, O1): updates status, alerts and pushes on change.
+ * Only tours placed on at least one page in that language are checked (D4).
  *
  * Hand-entered GYG tours are checked within a budget (D63): at most MANUAL_BUDGET due tours per run, oldest attempt
  * first, with a pause between the DataForSEO calls.
@@ -40,7 +42,9 @@ class CheckPlaceTours implements ShouldQueue
 
     public function handle(TourCheckService $checker, TourAlertService $alerts): void
     {
-        $tours = $this->place->tours()->get();
+        $tours = $this->place->tours()
+            ->whereHas('slots', fn (Builder $query): Builder => $query->where('language', $this->language))
+            ->get();
 
         foreach ($tours->where('entry', TourEntry::Api) as $tour) {
             $this->checkTour($checker, $tour);

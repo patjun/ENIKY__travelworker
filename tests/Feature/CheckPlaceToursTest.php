@@ -56,7 +56,7 @@ class CheckPlaceToursTest extends TestCase
         $this->runJob($place, 'de');
 
         $this->assertSame(['T2', 'T3', 'T4'], $place->fresh()->shownTours(TravelSeason::Summer, 'de')->pluck('product_code')->all());
-        $this->assertSame(1, $tours[0]->fresh()->position);
+        $this->assertSame(1, $tours[0]->fresh()->slotPosition(TravelSeason::Summer, 'de'));
         Queue::assertPushed(PushPlaceToWordPress::class, 1);
         Queue::assertPushed(PushPlaceToWordPress::class, fn (PushPlaceToWordPress $job): bool => $job->place->is($place)
             && $job->language === 'de'
@@ -126,6 +126,50 @@ class CheckPlaceToursTest extends TestCase
         $this->assertSame(['1000', '1001', '1002', '1003', '1004'], $checked->pluck('product_code')->sort()->values()->all());
         $this->assertSame('2026-12-05', $tours[5]->fresh()->check_attempted_at_de->toDateString());
         Sleep::assertSequence(array_fill(0, 4, Sleep::for(2)->seconds()));
+    }
+
+    public function test_tours_without_a_slot_in_the_language_are_not_checked(): void
+    {
+        $place = $this->korfu();
+        $this->tour($place, 'ONLYDE', 1, languages: ['de']);
+        $english = $this->tour($place, 'BOTH', 2);
+        PlaceTour::factory()->for($place)->create(['product_code' => 'NOWHERE']);
+        $this->fakeViator();
+
+        $this->runJob($place, 'en');
+
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'ONLYDE') || str_contains($request->url(), 'NOWHERE'));
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/products/BOTH'));
+        $this->assertNotNull($english->fresh()->last_result_at_en);
+    }
+
+    public function test_the_manual_budget_goes_only_to_tours_with_a_slot_in_the_language(): void
+    {
+        $place = $this->korfu();
+        $unplaced = $this->manualTour($place, '999', 0, null, languages: ['en']);
+        $tours = collect(range(0, 4))->map(fn (int $index): PlaceTour => $this->manualTour($place, (string) (1000 + $index), $index + 1, '2026-11-0'.($index + 1)));
+        Http::fake([self::DATAFORSEO => Http::response(['status_code' => 50000, 'tasks' => []])]);
+
+        $this->runJob($place, 'de');
+
+        Http::assertSentCount(5);
+        $this->assertNull($unplaced->fresh()->check_attempted_at_de);
+        $tours->each(fn (PlaceTour $tour) => $this->assertTrue($tour->fresh()->check_attempted_at_de->equalTo(now())));
+    }
+
+    public function test_alert_levels_count_only_the_tours_placed_on_the_page_in_the_language(): void
+    {
+        config(['services.viator.key' => '']);
+        $place = $this->korfu();
+        collect(range(1, 4))->each(fn (int $index): PlaceTour => $this->tour($place, "T{$index}", $index, [
+            'status_de' => 'active',
+            'status_en' => 'active',
+        ], linkable: true, languages: $index === 4 ? ['de'] : ['de', 'en']));
+
+        $this->runJob($place, 'de');
+        $this->runJob($place, 'en');
+
+        $this->assertSame(['summer.en' => 'no_spare'], $place->fresh()->tour_alerts);
     }
 
     public function test_manual_tours_without_url_in_the_language_are_not_counted(): void
@@ -284,15 +328,21 @@ class CheckPlaceToursTest extends TestCase
 
     /**
      * @param  array<string, mixed>  $attributes
+     * @param  list<string>  $languages
      */
-    private function tour(Place $place, string $code, int $position, array $attributes = [], bool $linkable = false): PlaceTour
+    private function tour(Place $place, string $code, int $position, array $attributes = [], bool $linkable = false, array $languages = ['de', 'en']): PlaceTour
     {
         $factory = $linkable ? PlaceTour::factory()->linkable() : PlaceTour::factory();
+        $season = $attributes['season'] ?? 'summer';
+        unset($attributes['season']);
 
-        return $factory->for($place)->create(['product_code' => $code, 'position' => $position] + $attributes);
+        return $factory->for($place)->on($season, $languages, $position)->create(['product_code' => $code] + $attributes);
     }
 
-    private function manualTour(Place $place, string $code, int $position, ?string $attemptedAt, bool $withEnglish = true): PlaceTour
+    /**
+     * @param  list<string>  $languages
+     */
+    private function manualTour(Place $place, string $code, int $position, ?string $attemptedAt, bool $withEnglish = true, array $languages = ['de', 'en']): PlaceTour
     {
         $content = ['de' => ['title' => "Tour {$code}", 'url' => "https://www.getyourguide.de/korfu-l1/tour-t{$code}/"]];
 
@@ -300,10 +350,8 @@ class CheckPlaceToursTest extends TestCase
             $content['en'] = ['title' => "Tour {$code}", 'url' => "https://www.getyourguide.com/corfu-l1/tour-t{$code}/"];
         }
 
-        return PlaceTour::factory()->manualGyg()->for($place)->create([
+        return PlaceTour::factory()->manualGyg()->for($place)->on('summer', $languages, $position)->create([
             'product_code' => $code,
-            'position' => $position,
-            'season' => 'summer',
             'status_de' => 'active',
             'content' => $content,
             'check_attempted_at_de' => $attemptedAt === null ? null : Carbon::parse($attemptedAt),
