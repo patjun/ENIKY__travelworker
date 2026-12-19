@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\TravelSeason;
 use App\Models\Place;
 use App\Models\PlaceTour;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,13 +21,29 @@ class PlaceTourFactory extends Factory
     {
         return [
             'place_id' => Place::factory(),
-            'season' => 'summer',
             'provider' => 'viator',
             'product_code' => fake()->unique()->numerify('######P#'),
             'entry' => 'api',
-            'position' => 0,
             'content' => null,
         ];
+    }
+
+    /**
+     * Places the tour on a season page in the given languages at the given position.
+     *
+     * @param  list<string>  $languages
+     */
+    public function on(TravelSeason|string $season, array $languages = ['de', 'en'], int $position = 0): static
+    {
+        $season = $season instanceof TravelSeason ? $season : TravelSeason::from($season);
+
+        return $this->afterCreating(function (PlaceTour $tour) use ($season, $languages, $position): void {
+            foreach ($languages as $language) {
+                $tour->slots()->create(['season' => $season, 'language' => $language, 'position' => $position]);
+            }
+
+            $tour->unsetRelation('slots');
+        });
     }
 
     /**

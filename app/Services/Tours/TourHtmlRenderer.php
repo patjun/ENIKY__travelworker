@@ -54,7 +54,7 @@ class TourHtmlRenderer
     }
 
     /**
-     * The tours a season page shows: the first three of the renderable tours, by position.
+     * The tours a page shows in the language: the first three of the renderable tours, by their position there.
      *
      * @param  Collection<int, PlaceTour>  $tours
      * @return Collection<int, PlaceTour>
@@ -65,7 +65,8 @@ class TourHtmlRenderer
     }
 
     /**
-     * Tours of the season that are active in the language and can be linked, so they get a card.
+     * Tours placed on the page in the language that are active there and can be linked, so they get a card; ordered
+     * by their position on that page, then by id.
      *
      * @param  Collection<int, PlaceTour>  $tours
      * @return Collection<int, PlaceTour>
@@ -73,9 +74,10 @@ class TourHtmlRenderer
     public function renderableTours(Collection $tours, TravelSeason $season, string $language): Collection
     {
         return $tours
-            ->filter(fn (PlaceTour $tour): bool => $tour->season === $season
+            ->filter(fn (PlaceTour $tour): bool => $tour->isOn($season, $language)
                 && $tour->statusFor($language) === TourStatus::Active
                 && $this->titleAndLink($tour, $language) !== null)
+            ->sort(fn (PlaceTour $a, PlaceTour $b): int => [$a->slotPosition($season, $language), $a->id] <=> [$b->slotPosition($season, $language), $b->id])
             ->values();
     }
 
