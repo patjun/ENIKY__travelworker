@@ -6,6 +6,10 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Abhängigkeiten mit Sicherheitsmeldungen aktualisiert (u. a. Laravel 12.77, Filament 3.3.62, Livewire 3.8.15, Guzzle 7.19, Symfony 7.4.27). Laravel Boost (nur Entwicklung) auf 2.x.
+
 ## [1.6.0] - 2026-12-19
 
 Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nach dem Deploy `php artisan migrate` und `php artisan queue:restart`.
