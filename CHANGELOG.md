@@ -9,6 +9,7 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 ### Behoben
 
 - Abhängigkeiten mit Sicherheitsmeldungen aktualisiert (u. a. Laravel 12.77, Filament 3.3.62, Livewire 3.8.15, Guzzle 7.19, Symfony 7.4.27). Laravel Boost (nur Entwicklung) auf 2.x.
+- Vite (nur Entwicklung) auf 6.4.6: Der Entwicklungsserver ließ sich bei Freigabe im Netzwerk von außen zum Ausführen von Code missbrauchen (GHSA-p4f5-76q4-ffq7).
 
 ## [1.6.0] - 2026-12-19
 
