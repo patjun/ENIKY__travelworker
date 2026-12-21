@@ -6,6 +6,7 @@ use App\Enums\TourEntry;
 use App\Enums\TourProvider;
 use App\Enums\TourStatus;
 use App\Models\PlaceTour;
+use Illuminate\Support\Arr;
 
 /**
  * Checks one tour in one language and applies the result (C5, M3, V2); used by the nightly job and by Filament.
@@ -180,10 +181,12 @@ class TourCheckService
     }
 
     /**
+     * What the page shows of the language; the raw provider description is not shown, so it is left out (OV-4).
+     *
      * @return array{status: TourStatus, content: array<string, mixed>}
      */
     private function visibleState(PlaceTour $tour, string $language): array
     {
-        return ['status' => $tour->statusFor($language), 'content' => $tour->contentFor($language)];
+        return ['status' => $tour->statusFor($language), 'content' => Arr::except($tour->contentFor($language), ['description'])];
     }
 }

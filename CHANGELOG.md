@@ -6,6 +6,23 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.6.0] - 2026-12-19
+
+Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nach dem Deploy `php artisan migrate` und `php artisan queue:restart`.
+
+### Neu
+
+- Touren gibt es je Ort nur noch einmal. Im Relation Manager „Touren“ listet der Reiter „Alle Touren“ jede Tour einmal mit ihren Seiten, je Seite und Sprache gibt es einen eigenen Reiter (z. B. „Sommer EN“).
+- Im Dialog „Bearbeiten“ wird für jede Tour je Sprache festgelegt, auf welchen Seiten sie erscheint. Neu angehakte Seiten hängen die Tour hinten an und prüfen sie sofort.
+- Jede Seite hat in DE und EN eine eigene Reihenfolge (Ziehen und Ablegen im Seiten-Reiter). „Von dieser Seite entfernen“ nimmt die Tour nur von dieser Seite.
+- Beschreibung DE und EN je Tour mit Fett und Link (nur https://), auf der Karte unter dem Titel. Neue Viator-Touren bekommen den Viator-Text als Vorlage, „Beschreibung von Viator laden“ ersetzt ihn auf Wunsch.
+
+### Geändert
+
+- „Touren suchen“ und „GYG-Tour hinzufügen“ arbeiten im Reiter einer Seite und hängen die Tour nur an diese Seite in dieser Sprache. Eine schon vorhandene Tour wird wiederverwendet statt doppelt angelegt.
+- Die nächtliche Prüfung prüft je Sprache nur Touren, die in dieser Sprache auf mindestens einer Seite angehakt sind. Das gilt auch für die fünf GYG-Prüfungen je Nacht.
+- Die Migration führt doppelte Touren eines Orts zusammen (die zuletzt geprüfte bleibt) und übernimmt Seite und Reihenfolge für DE und EN. Abweichende Titel oder Adressen manueller GYG-Touren stehen im Log.
+
 ## [1.5.1] - 2026-12-20
 
 ### Behoben

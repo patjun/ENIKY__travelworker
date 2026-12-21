@@ -7,7 +7,8 @@ use App\Enums\TourStatus;
 /**
  * One tour as a provider describes it in one language, see C1 in docs/superpowers/specs/2026-12-11-reisezeit-touren-design.md.
  *
- * Prices are only set in EUR; durationToMinutes is null for a fixed duration.
+ * Prices are only set in EUR; durationToMinutes is null for a fixed duration. The description is the provider's raw
+ * plain text (D3); the page shows the edited description of the tour instead.
  */
 final readonly class TourOffer
 {
@@ -25,6 +26,7 @@ final readonly class TourOffer
         public ?int $durationToMinutes = null,
         public ?string $url = null,
         public ?string $translationSource = null,
+        public ?string $description = null,
     ) {}
 
     /**
@@ -43,7 +45,7 @@ final readonly class TourOffer
     /**
      * Content stored in PlaceTour::content[language].
      *
-     * @return array{product_code: string, title: ?string, image_url: ?string, rating: ?float, review_count: ?int, price_from: ?float, currency: ?string, duration_from_minutes: ?int, duration_to_minutes: ?int, url: ?string, translation_source: ?string}
+     * @return array{product_code: string, title: ?string, image_url: ?string, rating: ?float, review_count: ?int, price_from: ?float, currency: ?string, duration_from_minutes: ?int, duration_to_minutes: ?int, url: ?string, translation_source: ?string, description: ?string}
      */
     public function toContent(): array
     {
@@ -59,6 +61,7 @@ final readonly class TourOffer
             'duration_to_minutes' => $this->durationToMinutes,
             'url' => $this->url,
             'translation_source' => $this->translationSource,
+            'description' => $this->description,
         ];
     }
 }

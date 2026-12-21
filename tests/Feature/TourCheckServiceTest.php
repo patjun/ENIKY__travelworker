@@ -73,6 +73,44 @@ class TourCheckServiceTest extends TestCase
         $this->assertSame('2026-12-14 04:30:00', $tour->fresh()->checked_at_de->format('Y-m-d H:i:s'));
     }
 
+    public function test_each_check_stores_the_raw_viator_description_but_never_touches_the_edited_one(): void
+    {
+        $this->fakeViator('viator-product-active-de');
+        $tour = $this->viatorTour(['description_de' => '<p>Eigener Text</p>', 'description_en' => null]);
+
+        $this->service()->check($tour, 'de');
+
+        $tour->refresh();
+        $this->assertStringStartsWith("Tauchen Sie ein in die alten Mythen und faszinierenden lokalen Legenden Korfus.\n", $tour->contentFor('de')['description']);
+        $this->assertSame('<p>Eigener Text</p>', $tour->description_de);
+        $this->assertNull($tour->description_en);
+    }
+
+    public function test_a_changed_viator_description_alone_is_no_visible_change(): void
+    {
+        $this->fakeViator('viator-product-active-de');
+        $tour = $this->viatorTour();
+        $this->service()->check($tour, 'de');
+        $tour->refresh();
+        $tour->update(['content' => ['de' => ['description' => 'Alter Text'] + $tour->contentFor('de')]]);
+
+        $this->assertFalse($this->service()->check($tour->fresh(), 'de'));
+        $this->assertNotSame('Alter Text', $tour->fresh()->contentFor('de')['description']);
+    }
+
+    public function test_the_first_check_with_a_description_after_the_deploy_is_no_visible_change(): void
+    {
+        $this->fakeViator('viator-product-active-de');
+        $tour = $this->viatorTour();
+        $this->service()->check($tour, 'de');
+        $content = $tour->fresh()->contentFor('de');
+        unset($content['description']);
+        $tour->update(['content' => ['de' => $content]]);
+
+        $this->assertFalse($this->service()->check($tour->fresh(), 'de'));
+        $this->assertArrayHasKey('description', $tour->fresh()->contentFor('de'));
+    }
+
     public function test_german_result_does_not_touch_english_columns(): void
     {
         $this->fakeViator('viator-product-active-de');

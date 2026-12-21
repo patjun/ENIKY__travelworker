@@ -24,6 +24,7 @@ class TourOfferTest extends TestCase
             durationToMinutes: null,
             url: 'https://www.viator.com/de-DE/tours/x/d4279-245539P11',
             translationSource: 'MACHINE',
+            description: "Erster Absatz\n\nZweiter Absatz",
         );
 
         $this->assertSame([
@@ -38,6 +39,7 @@ class TourOfferTest extends TestCase
             'duration_to_minutes' => null,
             'url' => 'https://www.viator.com/de-DE/tours/x/d4279-245539P11',
             'translation_source' => 'MACHINE',
+            'description' => "Erster Absatz\n\nZweiter Absatz",
         ], $offer->toContent());
     }
 
