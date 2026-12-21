@@ -6,11 +6,6 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
-### Behoben
-
-- Abhängigkeiten mit Sicherheitsmeldungen aktualisiert (u. a. Laravel 12.77, Filament 3.3.62, Livewire 3.8.15, Guzzle 7.19, Symfony 7.4.27). Laravel Boost (nur Entwicklung) auf 2.x.
-- Vite (nur Entwicklung) auf 6.4.6: Der Entwicklungsserver ließ sich bei Freigabe im Netzwerk von außen zum Ausführen von Code missbrauchen (GHSA-p4f5-76q4-ffq7).
-
 ## [1.6.0] - 2026-12-19
 
 Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nach dem Deploy `php artisan migrate` und `php artisan queue:restart`.
@@ -27,6 +22,13 @@ Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nac
 - „Touren suchen“ und „GYG-Tour hinzufügen“ arbeiten im Reiter einer Seite und hängen die Tour nur an diese Seite in dieser Sprache. Eine schon vorhandene Tour wird wiederverwendet statt doppelt angelegt.
 - Die nächtliche Prüfung prüft je Sprache nur Touren, die in dieser Sprache auf mindestens einer Seite angehakt sind. Das gilt auch für die fünf GYG-Prüfungen je Nacht.
 - Die Migration führt doppelte Touren eines Orts zusammen (die zuletzt geprüfte bleibt) und übernimmt Seite und Reihenfolge für DE und EN. Abweichende Titel oder Adressen manueller GYG-Touren stehen im Log.
+
+## [1.5.1] - 2026-12-20
+
+### Behoben
+
+- Abhängigkeiten mit Sicherheitsmeldungen aktualisiert (u. a. Laravel 12.77, Filament 3.3.62, Livewire 3.8.15, Guzzle 7.19, Symfony 7.4.27). Laravel Boost (nur Entwicklung) auf 2.x.
+- Vite (nur Entwicklung) auf 6.4.6: Der Entwicklungsserver ließ sich bei Freigabe im Netzwerk von außen zum Ausführen von Code missbrauchen (GHSA-p4f5-76q4-ffq7).
 
 ## [1.5.0] - 2026-12-15
 
