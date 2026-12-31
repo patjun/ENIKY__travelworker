@@ -5,12 +5,14 @@ namespace App\Filament\Resources\PlaceResource\Pages;
 use App\Enums\ClimateMetric;
 use App\Enums\ClimateStatus;
 use App\Enums\TravelSeason;
+use App\Exceptions\ResearchImportException;
 use App\Filament\Resources\PlaceResource;
 use App\Models\Place;
 use App\Services\ClimateDataService;
 use App\Services\ClimateFetchService;
 use App\Services\PlacePayloadBuilder;
 use App\Services\PlacePushService;
+use App\Services\ResearchImporter;
 use App\Services\ResearchPromptBuilder;
 use Filament\Actions;
 use Filament\Forms;
@@ -115,6 +117,38 @@ class EditPlace extends EditRecord
                     ->modalWidth('5xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Schließen'),
+                Actions\Action::make('importResearch')
+                    ->label('Recherche importieren')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->visible(fn (Place $record): bool => PlaceResource::canEdit($record))
+                    ->modalHeading('Recherche importieren')
+                    ->modalDescription('Übernimmt Teil A der KI-Antwort: Monatsbewertungen und Events. Nur leere Werte werden gefüllt, vorhandene Events bleiben. Danach wie gewohnt an WordPress senden.')
+                    ->form([
+                        Forms\Components\Textarea::make('text')
+                            ->label('Abschnitt „E. Import“ oder der Travelworker-Block')
+                            ->required()
+                            ->rows(14),
+                    ])
+                    ->modalSubmitActionLabel('Importieren')
+                    ->action(function (array $data, Place $record, ResearchImporter $importer): void {
+                        try {
+                            $result = $importer->import($record, (string) $data['text']);
+                        } catch (ResearchImportException $exception) {
+                            Notification::make()->title('Import fehlgeschlagen')->body($exception->getMessage())->danger()->persistent()->send();
+
+                            return;
+                        }
+
+                        $this->dispatch('research-imported');
+
+                        Notification::make()
+                            ->title('Recherche importiert')
+                            ->body(new HtmlString(nl2br(e($result->summary()))))
+                            ->color($result->problems === [] ? 'success' : 'warning')
+                            ->icon($result->problems === [] ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
+                            ->persistent()
+                            ->send();
+                    }),
                 Actions\Action::make('pushToWordPress')
                     ->label('An WordPress senden')
                     ->icon('heroicon-o-paper-airplane')
@@ -135,7 +169,7 @@ class EditPlace extends EditRecord
                         Notification::make()->title('An WordPress gesendet')->success()->send();
                     }),
             ])
-                ->label('WordPress')
+                ->label('Recherche & WordPress')
                 ->icon('heroicon-o-globe-alt')
                 ->button()
                 ->color('gray'),

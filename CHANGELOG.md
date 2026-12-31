@@ -6,6 +6,19 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+Braucht eniky-travel mit „Recherche importieren“ für den Import der Seiten.
+
+### Neu
+
+- „Recherche importieren“ übernimmt Teil A der KI-Antwort (Monatsbewertungen und Events) aus dem Abschnitt „E. Import“. Nur leere Werte werden gefüllt, vorhandene Events bleiben, ungültige Werte werden gemeldet. Passt der Ort nicht, wird nichts gespeichert.
+- Der Recherche-Prompt verlangt am Ende JSON-Blöcke zum Import (Abschnitt E), gibt Ortsschlüssel und Sprache wörtlich vor und enthält Standardregeln für die Ampel mit begründeter Ausnahme.
+- Im Prompt-Dialog legt „Teil A (Bewertungen und Events) abfragen“ fest, ob Teil A abgefragt wird; bei Englisch ist es aus.
+
+### Geändert
+
+- Die Gruppe „WordPress“ in der Kopfzeile des Orts heißt jetzt „Recherche & WordPress“.
+- Im Bericht der KI stehen je Feld nur Quellen und Hinweise, die Texte nur im JSON.
+
 ## [1.6.0] - 2026-12-19
 
 Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nach dem Deploy `php artisan migrate` und `php artisan queue:restart`.

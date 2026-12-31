@@ -767,4 +767,36 @@ class PlaceResourceTest extends TestCase
             ->set('mountedActionsData.0.with_ratings', true)
             ->assertSee('"target": "travelworker"');
     }
+
+    public function test_editor_imports_part_a_of_the_research_answer(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['key' => 'korfu']);
+        $section = "### E. Import\n\n```json\n".json_encode([
+            'target' => 'travelworker', 'place' => 'korfu', 'year' => 2027,
+            'months' => [['month' => 5, 'weather' => 'green', 'swim' => 'yellow', 'crowds' => 'mittel']],
+            'events' => [['title_de' => 'Ostern', 'title_en' => 'Easter', 'start' => '2027-05-01', 'end' => '2027-05-02']],
+        ])."\n```";
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('importResearch', ['text' => $section])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Recherche importiert')
+            ->assertDispatched('research-imported');
+
+        $this->assertTrue($place->months()->where('month', 5)->sole()->isRated());
+        $this->assertSame(1, $place->events()->count());
+    }
+
+    public function test_a_failed_research_import_shows_the_reason_and_saves_nothing(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['key' => 'korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('importResearch', ['text' => '{"target": "travelworker", "place": "kreta", "months": [{"month": 1, "weather": "red"}]}'])
+            ->assertNotified('Import fehlgeschlagen');
+
+        $this->assertNull($place->months()->where('month', 1)->sole()->rating_weather);
+    }
 }
