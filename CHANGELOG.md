@@ -6,6 +6,13 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.6.1] - 2026-12-31
+
+### Behoben
+
+- Abhängigkeiten mit Sicherheitsmeldungen aktualisiert. npm: axios 1.22.0 (GHSA-6746-99mh-37fc, GHSA-26pv-57r2-4g6r) und postcss-selector-parser 6.1.6 (GHSA-67xj-gfww-g738).
+- Composer: egulias/email-validator, kirschbaum-development/eloquent-power-joins, league/commonmark, masterminds/html5, nesbot/carbon, nette/utils und openspout/openspout auf Versionen ohne bekannte Lücken; dabei Laravel 12.78.0 und Symfony 7.4.28.
+
 ## [1.6.0] - 2026-12-31
 
 Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nach dem Deploy `php artisan migrate` und `php artisan queue:restart`.
