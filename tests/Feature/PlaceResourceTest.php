@@ -750,4 +750,21 @@ class PlaceResourceTest extends TestCase
             ->assertSee('- Ort: Korfu')
             ->assertSee('- Reisejahr: '.(now()->year + 1));
     }
+
+    public function test_research_prompt_asks_for_part_a_in_german_and_not_in_english_by_default(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['key' => 'korfu', 'name_de' => 'Korfu', 'name_en' => 'Corfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->assertActionDataSet(['with_ratings' => true])
+            ->assertSee('"target": "travelworker"')
+            ->set('mountedActionsData.0.language', 'en')
+            ->assertActionDataSet(['with_ratings' => false])
+            ->assertSee('Teil A entfällt')
+            ->assertDontSee('"target": "travelworker"')
+            ->set('mountedActionsData.0.with_ratings', true)
+            ->assertSee('"target": "travelworker"');
+    }
 }

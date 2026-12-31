@@ -72,6 +72,7 @@ class EditPlace extends EditRecord
                     ->modalDescription('Prompt für eine KI-Recherche der Reisezeit-Seiten. Vorhandene Klimawerte stehen schon drin, fehlende fragt die KI zuerst ab.')
                     ->fillForm(fn (): array => [
                         'language' => 'de',
+                        'with_ratings' => true,
                         'seasons' => TravelSeason::values(),
                         'year' => now()->year + 1,
                     ])
@@ -81,7 +82,8 @@ class EditPlace extends EditRecord
                                 ->label('Sprache')
                                 ->options(['de' => 'Deutsch', 'en' => 'Englisch'])
                                 ->inline()
-                                ->live(),
+                                ->live()
+                                ->afterStateUpdated(fn (Forms\Set $set, ?string $state) => $set('with_ratings', $state !== 'en')),
                             Forms\Components\TextInput::make('year')
                                 ->label('Reisejahr')
                                 ->numeric()
@@ -89,6 +91,10 @@ class EditPlace extends EditRecord
                                 ->maxValue(2100)
                                 ->live(onBlur: true),
                         ]),
+                        Forms\Components\Checkbox::make('with_ratings')
+                            ->label('Teil A (Bewertungen und Events) abfragen')
+                            ->helperText('Nur in einem Durchlauf je Ort nötig, sonst kommt Teil A doppelt.')
+                            ->live(),
                         Forms\Components\CheckboxList::make('seasons')
                             ->label('Seiten')
                             ->options(TravelSeason::options())
@@ -102,6 +108,7 @@ class EditPlace extends EditRecord
                                     $get('language') === 'en' ? 'en' : 'de',
                                     array_values(array_filter(array_map(fn (mixed $season): ?TravelSeason => TravelSeason::tryFrom((string) $season), (array) $get('seasons')))),
                                     (int) ($get('year') ?: now()->year + 1),
+                                    (bool) $get('with_ratings'),
                                 )
                             )),
                     ])
