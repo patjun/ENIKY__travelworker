@@ -737,6 +737,18 @@ class PlaceResourceTest extends TestCase
             ->assertSee('Kopieren');
     }
 
+    public function test_research_prompt_copy_button_uses_the_filament_button(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['name_de' => 'Korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->assertSeeHtml('fi-btn')
+            ->assertSeeHtml('navigator.clipboard.writeText($refs.prompt.innerText)')
+            ->assertDontSeeHtml('bg-primary-600');
+    }
+
     public function test_research_prompt_survives_an_empty_page_selection_and_year(): void
     {
         $this->actingAs($this->createUserWithRole('editor'));

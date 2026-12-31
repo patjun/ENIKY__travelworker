@@ -19,6 +19,10 @@ Braucht eniky-travel mit „Recherche importieren“ für den Import der Seiten.
 - Die Gruppe „WordPress“ in der Kopfzeile des Orts heißt jetzt „Recherche & WordPress“.
 - Im Bericht der KI stehen je Feld nur Quellen und Hinweise, die Texte nur im JSON.
 
+### Behoben
+
+- Der Button „Kopieren“ im Recherche-Prompt ist jetzt ein Filament-Button mit Symbol und immer sichtbar; vorher hing seine Farbe am Theme-Build.
+
 ## [1.6.0] - 2026-12-19
 
 Braucht Attraction Manager 1.10.0 (vorher hochladen) und eniky-travel 1.2.0. Nach dem Deploy `php artisan migrate` und `php artisan queue:restart`.

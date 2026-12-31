@@ -210,15 +210,7 @@ class EditPlace extends EditRecord
 
     private function researchPromptView(string $prompt): HtmlString
     {
-        return new HtmlString(
-            '<div x-data="{ copied: false }" class="space-y-2">'
-            .'<button type="button" class="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-primary-500"'
-            .' x-on:click="navigator.clipboard.writeText($refs.prompt.innerText); copied = true; setTimeout(() => copied = false, 2000)"'
-            .' x-text="copied ? \'Kopiert\' : \'Kopieren\'">Kopieren</button>'
-            .'<pre x-ref="prompt" class="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-xs dark:bg-gray-900">'
-            .e($prompt)
-            .'</pre></div>'
-        );
+        return new HtmlString(view('filament.research-prompt', ['prompt' => $prompt])->render());
     }
 
     /**
