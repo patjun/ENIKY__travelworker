@@ -33,7 +33,7 @@ class PlacePayloadBuilder
      */
     public function build(Place $place, string $language): array
     {
-        $place->loadMissing(['months', 'events', 'climateNormals', 'tours']);
+        $place->loadMissing(['months', 'events', 'climateNormals', 'tours.slots']);
 
         $payload = [
             'schema_version' => self::SCHEMA_VERSION,

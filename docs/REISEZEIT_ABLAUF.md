@@ -65,12 +65,16 @@ an beide Seiten.
 
 ## 5. Touren (optional)
 
-Reiter **Touren** → Jahreszeit wählen:
+Jede Tour gibt es je Ort nur einmal. Reiter **Touren**:
 
-- **Touren suchen**: Viator und GetYourGuide durchsuchen, das braucht die API-Schlüssel. Viator funktioniert live erst mit dem Produktionsschlüssel.
-- **GYG-Tour hinzufügen**: Eine GetYourGuide-Tour von Hand mit Adresse und Titel je Sprache anlegen.
+- **Alle Touren** zeigt jede Tour einmal, mit den Seiten, auf denen sie steht.
+- Je Seite und Sprache gibt es einen eigenen Reiter, z. B. „Sommer DE“ oder „Übersicht EN“. Dort sortierst du per Ziehen; die Reihenfolge gilt nur für diese Seite in dieser Sprache. Die ersten drei aktiven Touren werden gezeigt.
+- **Touren suchen** (im Reiter einer Seite): Viator und GetYourGuide durchsuchen, das braucht die API-Schlüssel. Viator funktioniert live erst mit dem Produktionsschlüssel. Die Tour kommt nur auf diese Seite in dieser Sprache.
+- **GYG-Tour hinzufügen** (im Reiter einer Seite): Eine GetYourGuide-Tour von Hand mit Adresse und Titel je Sprache anlegen. Ist sie schon eingetragen, wird sie nur auf die Seite gesetzt.
+- **Bearbeiten**: Beschreibung DE und EN (Fett und Links, Links nur mit https://) und die Seiten je Sprache ankreuzen. Neue Viator-Touren bekommen die Beschreibung von Viator vorausgefüllt; **Beschreibung von Viator laden** ersetzt sie später auf Knopfdruck.
+- **Von dieser Seite entfernen** nimmt die Tour nur von der Seite. **Löschen** löscht die Tour ganz, auf allen Seiten.
 
-Die Touren werden nachts geprüft. Ändert sich ihr Status, sendet Travelworker selbst.
+Nachts werden je Sprache nur Touren geprüft, die in dieser Sprache auf mindestens einer Seite stehen. Ändert sich ihr Status, sendet Travelworker selbst.
 
 ## 6. Seiten in WordPress anlegen
 

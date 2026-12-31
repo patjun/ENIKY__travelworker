@@ -192,6 +192,7 @@ class ViatorClient implements TourProviderClient
             durationToMinutes: $fixedDuration === null ? $this->intOrNull($duration['variableDurationToMinutes'] ?? null) : null,
             url: $this->productUrl($product['productUrl'] ?? null),
             translationSource: $this->stringOrNull(Arr::get($product, 'translationInfo.translationSource')),
+            description: $this->stringOrNull($product['description'] ?? null),
         );
     }
 

@@ -7,6 +7,7 @@ use App\Models\Place;
 use App\Models\PlaceTour;
 use App\Services\Tours\TourAlertService;
 use App\Services\Tours\TourHtmlRenderer;
+use Database\Factories\PlaceTourFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -20,6 +21,8 @@ class TourHtmlRendererTest extends TestCase
     private const VIATOR_URL = 'https://www.viator.com/tours/Corfu/Corfu-Old-Town-Walk/d958-12345P1?pid=P00012345&mcid=42383&medium=api&campaign=%7Bet_campaign%7D';
 
     private const GYG_URL = 'https://www.getyourguide.de/korfu-l1234/korfu-bootstour-zu-den-blauen-grotten-t123456/';
+
+    private const CONTRACT_DESCRIPTION = '<p>Durch die Gassen der Altstadt mit <strong>Verkostung</strong> und Blick auf die <a href="https://www.vonortzuort.reisen/korfu/" rel="nofollow noopener" target="_blank">Alte Festung</a>.<br>Treffpunkt am Liston.</p><p>Zweiter Absatz.</p>';
 
     private Place $place;
 
@@ -63,10 +66,26 @@ class TourHtmlRendererTest extends TestCase
      */
     private function viatorTour(array $content = [], array $attributes = [], string $language = 'de'): PlaceTour
     {
-        return PlaceTour::factory()->active()->for($this->place)->create(array_merge([
+        return $this->placed(PlaceTour::factory()->active(), array_merge([
             'product_code' => '12345P1',
             'content' => [$language => $this->viatorContent($content)],
         ], $attributes));
+    }
+
+    /**
+     * Creates the tour on the page given by the pseudo attributes season (default summer), position (default 0) and
+     * languages (default both).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function placed(PlaceTourFactory $factory, array $attributes): PlaceTour
+    {
+        $season = $attributes['season'] ?? 'summer';
+        $position = $attributes['position'] ?? 0;
+        $languages = $attributes['languages'] ?? ['de', 'en'];
+        unset($attributes['season'], $attributes['position'], $attributes['languages']);
+
+        return $factory->for($this->place)->on($season, $languages, $position)->create($attributes);
     }
 
     /**
@@ -74,7 +93,7 @@ class TourHtmlRendererTest extends TestCase
      */
     private function manualGygTour(string $url = self::GYG_URL, array $attributes = []): PlaceTour
     {
-        return PlaceTour::factory()->active()->manualGyg()->for($this->place)->create(array_merge([
+        return $this->placed(PlaceTour::factory()->active()->manualGyg(), array_merge([
             'product_code' => '123456',
             'content' => ['de' => ['title' => 'Korfu: Bootstour zu den Blauen Grotten', 'url' => $url]],
         ], $attributes));
@@ -91,7 +110,7 @@ class TourHtmlRendererTest extends TestCase
      */
     public function test_output_matches_the_contract_file(): void
     {
-        $this->viatorTour(attributes: ['position' => 0]);
+        $this->viatorTour(attributes: ['position' => 0, 'description_de' => self::CONTRACT_DESCRIPTION]);
         $this->manualGygTour(attributes: ['position' => 1]);
 
         $this->assertSame(file_get_contents(base_path('tests/fixtures/tours-contract.html')), $this->render());
@@ -125,6 +144,58 @@ class TourHtmlRendererTest extends TestCase
         $this->assertStringNotContainsString('Vierte', $html);
         $this->assertLessThan(strpos($html, 'Zweite'), strpos($html, 'Erste'));
         $this->assertLessThan(strpos($html, 'Dritte'), strpos($html, 'Zweite'));
+    }
+
+    public function test_the_order_is_kept_per_language(): void
+    {
+        $content = ['de' => $this->viatorContent(['title' => 'Bootstour']), 'en' => $this->viatorContent(['title' => 'Boat trip'])];
+        $boat = PlaceTour::factory()->active()->for($this->place)->on('summer', ['de'], 1)->on('summer', ['en'], 2)->create(['product_code' => 'B1', 'content' => $content]);
+        $walkContent = ['de' => $this->viatorContent(['title' => 'Rundgang']), 'en' => $this->viatorContent(['title' => 'Walk'])];
+        PlaceTour::factory()->active()->for($this->place)->on('summer', ['de'], 2)->on('summer', ['en'], 1)->create(['product_code' => 'W1', 'content' => $walkContent]);
+
+        $german = $this->render('de');
+        $english = $this->render('en');
+
+        $this->assertLessThan(strpos($german, 'Rundgang'), strpos($german, 'Bootstour'));
+        $this->assertLessThan(strpos($english, 'Boat trip'), strpos($english, 'Walk'));
+        $this->assertTrue($boat->isOn(TravelSeason::Summer, 'en'));
+    }
+
+    public function test_a_tour_placed_only_in_german_is_not_rendered_in_english(): void
+    {
+        $this->viatorTour(attributes: [
+            'languages' => ['de'],
+            'content' => ['de' => $this->viatorContent(), 'en' => $this->viatorContent(['title' => 'Old Town Walk'])],
+        ]);
+
+        $this->assertStringContainsString('Altstadt-Rundgang', $this->render('de'));
+        $this->assertNull($this->render('en'));
+    }
+
+    public function test_the_description_of_the_language_follows_the_title(): void
+    {
+        $this->viatorTour(attributes: [
+            'description_de' => '<p>Mit <strong>Verkostung</strong></p>',
+            'description_en' => '<p>With tasting</p>',
+            'content' => ['de' => $this->viatorContent(), 'en' => $this->viatorContent()],
+        ]);
+
+        $this->assertStringContainsString('</h3><div class="et-rz-card__description"><p>Mit <strong>Verkostung</strong></p></div><dl', $this->render('de'));
+        $this->assertStringContainsString('</h3><div class="et-rz-card__description"><p>With tasting</p></div><dl', $this->render('en'));
+    }
+
+    public function test_an_empty_description_renders_no_description_block(): void
+    {
+        $this->viatorTour(attributes: ['description_de' => null, 'description_en' => '<p>Only English</p>']);
+
+        $this->assertStringNotContainsString('et-rz-card__description', $this->render('de'));
+    }
+
+    public function test_a_stored_description_is_sanitized_again_when_rendered(): void
+    {
+        $this->viatorTour(attributes: ['description_de' => '<p>Text<script>alert(1)</script> <a href="javascript:alert(1)">Link</a></p><div><br></div>']);
+
+        $this->assertStringContainsString('<div class="et-rz-card__description"><p>Text Link</p></div>', $this->render());
     }
 
     public function test_price_is_rounded_half_up_to_whole_euros(): void
@@ -335,7 +406,7 @@ class TourHtmlRendererTest extends TestCase
         $this->assertSame(2, substr_count($html, '<article'));
         $this->assertStringNotContainsString('Ohne Link', $html);
         $this->assertSame(['1P1', '3P1'], $place->shownTours(TravelSeason::Summer, 'de')->pluck('product_code')->all());
-        $this->assertFalse($unlinkable->fresh()->isShown('de'));
+        $this->assertFalse($unlinkable->fresh()->isShown(TravelSeason::Summer, 'de'));
         $this->assertSame(TourAlertService::LEVEL_GAP, $place->fresh()->tour_alerts['summer.de'] ?? null);
     }
 
@@ -351,7 +422,7 @@ class TourHtmlRendererTest extends TestCase
         app(TourAlertService::class)->update($place, 'de');
 
         $this->assertSame(['2P1', '3P1', '4P1'], $place->shownTours(TravelSeason::Summer, 'de')->pluck('product_code')->all());
-        $this->assertFalse($gyg->fresh()->isShown('de'));
+        $this->assertFalse($gyg->fresh()->isShown(TravelSeason::Summer, 'de'));
         $this->assertSame(TourAlertService::LEVEL_NO_SPARE, $place->fresh()->tour_alerts['summer.de'] ?? null);
     }
 
@@ -375,7 +446,7 @@ class TourHtmlRendererTest extends TestCase
 
     public function test_api_gyg_tour_with_full_content_is_rendered_without_image(): void
     {
-        PlaceTour::factory()->active()->for($this->place)->create([
+        $this->placed(PlaceTour::factory()->active(), [
             'provider' => 'gyg',
             'product_code' => '777',
             'content' => ['de' => $this->viatorContent([

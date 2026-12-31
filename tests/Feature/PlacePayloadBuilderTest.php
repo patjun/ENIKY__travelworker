@@ -140,12 +140,12 @@ class PlacePayloadBuilderTest extends TestCase
             'title' => $title, 'url' => 'https://www.viator.com/tours/Corfu/x/d958-1P1', 'rating' => null, 'review_count' => null,
             'price_from' => null, 'currency' => null, 'duration_from_minutes' => null, 'duration_to_minutes' => null, 'image_url' => null,
         ];
-        PlaceTour::factory()->for($place)->create([
-            'season' => 'summer', 'product_code' => '1P1', 'status_de' => 'unavailable', 'status_en' => 'active',
+        PlaceTour::factory()->for($place)->on('summer')->create([
+            'product_code' => '1P1', 'status_de' => 'unavailable', 'status_en' => 'active',
             'content' => ['de' => $content('Altstadt'), 'en' => $content('Old Town')],
         ]);
-        PlaceTour::factory()->active()->for($place)->create([
-            'season' => 'autumn', 'product_code' => '2P2',
+        PlaceTour::factory()->active()->for($place)->on('autumn')->create([
+            'product_code' => '2P2',
             'content' => ['de' => $content('Bootstour'), 'en' => $content('Boat trip')],
         ]);
         $builder = app(PlacePayloadBuilder::class);
@@ -163,17 +163,21 @@ class PlacePayloadBuilderTest extends TestCase
         $this->assertNull($english['winter']);
     }
 
-    public function test_tours_are_loaded_with_one_query(): void
+    public function test_tours_and_their_slots_are_loaded_with_one_query_each(): void
     {
         $place = $this->korfu();
-        PlaceTour::factory()->count(3)->active()->for($place)->sequence(['season' => 'summer'], ['season' => 'autumn'], ['season' => 'winter'])->create();
+        foreach (['summer', 'autumn', 'winter'] as $season) {
+            PlaceTour::factory()->active()->linkable()->for($place)->on($season)->on('overview', ['en'])->create();
+        }
         $place = Place::query()->find($place->id);
 
         DB::enableQueryLog();
         app(PlacePayloadBuilder::class)->build($place, 'de');
         $tourQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'place_tours'));
+        $slotQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'place_tour_slots'));
 
         $this->assertCount(1, $tourQueries);
+        $this->assertCount(1, $slotQueries);
     }
 
     public function test_payload_carries_the_category_slug_of_the_target_language(): void

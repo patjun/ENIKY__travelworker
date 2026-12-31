@@ -105,6 +105,7 @@ class ViatorClientTest extends TestCase
             $fixed->url,
         );
         $this->assertSame('MACHINE', $fixed->translationSource);
+        $this->assertStringStartsWith("Tauchen Sie ein in die alten Mythen und faszinierenden lokalen Legenden Korfus.\nSpazieren Sie", $fixed->description);
 
         $this->assertSame(300, $variable->durationFromMinutes);
         $this->assertSame(360, $variable->durationToMinutes);
@@ -194,6 +195,7 @@ class ViatorClientTest extends TestCase
         $this->assertNull($offer->durationToMinutes);
         $this->assertStringStartsWith('https://shop.live.rc.viator.com/de-DE/tours/Corfu/', $offer->url);
         $this->assertSame('MACHINE', $offer->translationSource);
+        $this->assertStringStartsWith("Tauchen Sie ein in die alten Mythen und faszinierenden lokalen Legenden Korfus.\n", $offer->description);
 
         Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), self::SANDBOX.'/products/245539P11?')
             && str_contains($request->url(), 'campaign-value=%7Bet_campaign%7D')

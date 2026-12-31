@@ -99,3 +99,13 @@
 **Effort:** M
 **Priority:** P2
 **Depends on:** URL-Skript aus Reisezeit Teil B (D33)
+
+### Monatsbewertungen für Orte ohne Meer senden
+
+**What:** Bei Orten ohne Meerpunkt gilt ein Monat als vollständig, wenn Wetter und Andrang gesetzt sind; WordPress blendet die Baden-Spalte aus.
+
+**Why:** `PlacePayloadBuilder` sendet nur Monate mit allen drei Werten (`isRated()`); Baden bleibt ohne Meer immer leer, deshalb erscheint bei Städten, Ski- und Binnenorten nie eine Monatsampel.
+
+**Context:** Befund 3 des Plan-Reviews zum Recherche-Import (`docs/superpowers/specs/2026-12-15-recherche-import-design.md`, R5, 19.12.2026). Einstieg: `PlaceMonth::isRated()`, `PlacePayloadBuilder.php:57`, Monatstabelle in eniky-travel `render.php`.
+
+**Depends on:** nichts; unabhängig vom Recherche-Import.

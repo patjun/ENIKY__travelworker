@@ -120,7 +120,7 @@ class Place extends Model
 
     public function tours(): HasMany
     {
-        return $this->hasMany(PlaceTour::class)->orderBy('position')->orderBy('id');
+        return $this->hasMany(PlaceTour::class)->orderBy('id');
     }
 
     /**
@@ -130,6 +130,8 @@ class Place extends Model
      */
     public function shownTours(TravelSeason $season, string $language): Collection
     {
+        $this->loadMissing('tours.slots');
+
         return app(TourHtmlRenderer::class)->shownTours($this->tours, $season, $language);
     }
 }
