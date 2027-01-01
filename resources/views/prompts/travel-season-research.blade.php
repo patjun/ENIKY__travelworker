@@ -29,6 +29,13 @@ Erste Zahl: Mittel {!! $recentYears !!}, in Klammern: Mittel {!! $referenceYears
 Ein Regentag ist ein Tag mit mindestens 1,0 mm Niederschlag.
 
 {!! $climateTable !!}
+
+### Klima-Zusammenfassung (aus der Tabelle berechnet)
+
+Mittel {!! $recentYears !!} (erste Zahl der Tabelle). Spannen reichen vom
+niedrigsten zum höchsten Monatswert der Jahreszeit.
+
+{!! $climateSummary !!}
 @endif
 @if ($climateTable === null || $missing !== null)
 
@@ -71,8 +78,10 @@ Events:
    neu und ersetze sie nicht durch Werte anderer Seiten, auch wenn diese
    abweichen (Stationswerte liegen oft höher, Regenmengen anders als unsere
    Gitterwerte). Wenn ein Text eine Klimazahl nennt, nimm sie aus der Tabelle
-   (erste Zahl), runde sinnvoll („rund 195 mm“) und kennzeichne sie mit
-   „Quelle: Klimadaten der Seite“. Nennt eine andere Quelle deutlich andere
+   (erste Zahl), genau oder auf ganze Zahlen gerundet, und kennzeichne sie mit
+   „Quelle: Klimadaten der Seite“. Beispielzahlen in diesem Prompt sind nie Werte des Orts;
+   übernimm keine davon. Spannen, Superlative (nassester, wärmster Monat usw.) und Badezeiten nimmst du nur aus der Klima-Zusammenfassung,
+   nie selbst abgeleitet oder aus anderen Quellen. Nennt eine andere Quelle deutlich andere
    Werte, erwähne das nur unter „Hinweise an die Redaktion“.
 3. Findest du für eine Zahl keine belastbare Quelle, lass die Zahl weg oder
    schreib „[keine Quelle gefunden]“. Erfinde nichts und schätze nicht.
@@ -108,6 +117,14 @@ Events:
 11. Höchstens 10 Events; eine Festwoche ist ein Event, nicht einer je Tag.
 12. FAQ nur mit Fragen, die Reisende stellen.
 13. HTML-Felder enthalten echtes `<strong>`, ohne Backslash davor.
+14. Texte folgen den Ampeln: grün = gut, gelb = bedingt, rot = schlecht.
+    Das gilt für Urteil, Kommentare, Tags (`yes`/`partial`/`no`), FAQ und
+    Reisearten. Maßgeblich sind die Ampeln aus {!! $withRatings ? 'Teil A' : 'Travelworker (oben)' !!}. Passt eine
+    Ampel nicht zum Text, ändere nicht den Text allein, sondern nenne den Fall
+    unter „Hinweise an die Redaktion“.
+15. In `et_season_cards` und im `comment` der Monatsübersicht stehen keine Klimazahlen;
+    beschreibe dort in Worten („der nasseste Monat“, „warm, aber selten heiß“).
+    Die Zahlen zeigen Klimatabelle und Kennzahlen der Seite.
 
 ## Was du lieferst
 
@@ -207,6 +224,11 @@ Je Jahreszeit:
 
 ### D. Am Ende
 
+- Prüfliste Klimazahlen: Bevor du Abschnitt E schreibst, liste jede
+  Klimazahl, Spanne, jeden Superlativ und jede Badezeit aus deinen Texten mit
+  Feld, deinem Wert und dem Wert aus Tabelle oder Klima-Zusammenfassung.
+  Korrigiere jede Abweichung im Text, dann erst das JSON. Prüfe in derselben
+  Liste, ob Aussagen zu Wetter, Baden und Andrang zu den Ampeln passen.
 - Hinweise an die Redaktion: Widersprüche zwischen Quellen, abweichende
   Klimawerte anderer Seiten, offene Termine, Felder ohne belastbare Quelle.
 - Quellenliste: alle verwendeten Quellen mit URL und Abrufdatum.

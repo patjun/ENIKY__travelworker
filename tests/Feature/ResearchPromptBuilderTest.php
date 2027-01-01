@@ -269,4 +269,99 @@ class ResearchPromptBuilderTest extends TestCase
         $this->assertStringNotContainsString('"tip_label"', $autumnImport);
         $this->assertStringNotContainsString('"rows"', substr($autumnImport, strpos($autumnImport, '"et_hotels"'), 120));
     }
+
+    /**
+     * Korfu-like monthly values: [Tag, Nacht, Wasser, Niederschlag, Regentage] for months 1–12.
+     */
+    private function withVariedClimate(Place $place): void
+    {
+        $values = [
+            1 => [12.6, 6.1, 16.1, 184.2, 15.4], 2 => [13.4, 6.3, 15.4, 150.0, 13.0], 3 => [14.1, 7.5, 15.5, 120.0, 11.0],
+            4 => [17.0, 9.8, 17.0, 80.0, 9.0], 5 => [20.4, 13.0, 19.8, 45.0, 6.0], 6 => [25.9, 17.2, 23.5, 15.0, 2.0],
+            7 => [28.6, 19.5, 25.9, 8.4, 1.0], 8 => [28.8, 19.9, 26.4, 20.0, 2.0], 9 => [25.1, 17.0, 25.7, 90.0, 6.0],
+            10 => [21.0, 13.9, 23.1, 160.0, 11.0], 11 => [16.9, 10.5, 20.6, 297.3, 14.0], 12 => [14.0, 7.7, 18.0, 169.4, 14.6],
+        ];
+
+        foreach ($values as $month => [$day, $night, $sea, $precip, $rain]) {
+            $place->climateNormals()->create([
+                'period' => ClimateNormal::PERIOD_RECENT, 'month' => $month, 'year_from' => 2021, 'year_to' => 2026,
+                'temp_max' => $day, 'temp_min' => $night, 'precip_mm' => $precip, 'rain_days' => $rain, 'sea_temp' => $sea, 'missing_years' => [],
+            ]);
+            $place->climateNormals()->create([
+                'period' => ClimateNormal::PERIOD_REFERENCE, 'month' => $month, 'year_from' => 1991, 'year_to' => 2020,
+                'temp_max' => $day - 1, 'temp_min' => $night - 1, 'precip_mm' => $precip + 30, 'rain_days' => $rain, 'sea_temp' => $sea - 0.5, 'missing_years' => [],
+            ]);
+        }
+    }
+
+    public function test_climate_summary_gives_season_ranges_from_the_recent_values(): void
+    {
+        $place = $this->korfu();
+        $this->withVariedClimate($place);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('### Klima-Zusammenfassung (aus der Tabelle berechnet)', $prompt);
+        $this->assertStringContainsString('- Frühling (März–Mai): Tag 14,1–20,4 °C, Nacht 7,5–13,0 °C, Wasser 15,5–19,8 °C, Niederschlag 45–120 mm, Regentage 6–11', $prompt);
+        $this->assertStringContainsString('- Sommer (Juni–August): Tag 25,9–28,8 °C, Nacht 17,2–19,9 °C, Wasser 23,5–26,4 °C, Niederschlag 8–20 mm, Regentage 1–2', $prompt);
+        $this->assertStringContainsString('- Winter (Dezember–Februar): Tag 12,6–14,0 °C', $prompt);
+    }
+
+    public function test_climate_summary_names_extreme_months_and_the_swim_season(): void
+    {
+        $place = $this->korfu();
+        $this->withVariedClimate($place);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('- Nassester Monat: November (297 mm), danach Januar (184 mm). Trockenster Monat: Juli (8 mm).', $prompt);
+        $this->assertStringContainsString('- Wärmster Monat: August (Tag 28,8 °C). Kältester Monat: Januar (Tag 12,6 °C).', $prompt);
+        $this->assertStringContainsString('- Wasser ab 23 °C (Baden grün): Juni–Oktober. 20–22,9 °C (Baden gelb): November.', $prompt);
+    }
+
+    public function test_climate_summary_leaves_out_water_without_sea_point(): void
+    {
+        $place = $this->korfu(withSea: false);
+        $this->withClimate($place, sea: null);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringContainsString('- Frühling (März–Mai): Tag 12,6–12,6 °C, Nacht 9,0–9,0 °C, Niederschlag 184–184 mm, Regentage 15–15', $prompt);
+        $this->assertStringNotContainsString('Baden grün): ', $prompt);
+    }
+
+    public function test_without_climate_data_there_is_no_summary(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringNotContainsString('### Klima-Zusammenfassung', $prompt);
+    }
+
+    public function test_prompt_contains_no_concrete_climate_number_as_example(): void
+    {
+        $place = $this->korfu();
+        $this->withVariedClimate($place);
+
+        $prompt = $this->build($place);
+
+        $this->assertStringNotContainsString('195 mm', $prompt);
+        $this->assertStringContainsString('Beispielzahlen in diesem Prompt sind nie Werte des Orts', $prompt);
+        $this->assertStringContainsString('Spannen, Superlative (nassester, wärmster Monat usw.) und Badezeiten nimmst du nur aus der Klima-Zusammenfassung', $prompt);
+    }
+
+    public function test_texts_must_follow_the_traffic_lights_and_month_comments_carry_no_climate_numbers(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Texte folgen den Ampeln: grün = gut, gelb = bedingt, rot = schlecht.', $prompt);
+        $this->assertStringContainsString('In `et_season_cards` und im `comment` der Monatsübersicht stehen keine Klimazahlen', $prompt);
+    }
+
+    public function test_prompt_asks_for_a_self_check_of_climate_numbers_before_the_import(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Prüfliste Klimazahlen', $prompt);
+        $this->assertLessThan(strpos($prompt, '### E. Import'), strpos($prompt, 'Prüfliste Klimazahlen'));
+    }
 }
