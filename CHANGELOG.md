@@ -6,6 +6,8 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.7.1] - 2027-01-01
+
 ### Geändert
 
 - Der Recherche-Prompt gibt eine aus den Klimawerten berechnete Zusammenfassung vor: Spannen je Jahreszeit, nassester, trockenster, wärmster und kältester Monat, Badezeit nach Ampelregel. Spannen, Superlative und Badezeiten darf die KI nur von dort übernehmen.
