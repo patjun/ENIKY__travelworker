@@ -6,7 +6,9 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
-Braucht eniky-travel mit „Recherche importieren“ für den Import der Seiten.
+## [1.7.0] - 2027-01-01
+
+Braucht eniky-travel 1.3.0 für den Import der Seiten (vorher hochladen).
 
 ### Neu
 
