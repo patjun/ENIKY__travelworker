@@ -66,6 +66,7 @@ class ResearchPromptBuilder
                 ->implode(', '),
             'hasSea' => $hasSea,
             'climateTable' => $recent->isEmpty() ? null : $this->climateTable($metrics, $recent, $reference),
+            'climateSummary' => $recent->isEmpty() ? null : $this->climateSummary($recent, $hasSea),
             'recentYears' => $this->years($recent),
             'referenceYears' => $this->years($reference) ?? '1991–2020',
             'missing' => $recent->isEmpty() ? null : $this->missing($metrics, $recent),
@@ -220,6 +221,101 @@ class ResearchPromptBuilder
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Season ranges, extreme months and swim months from the recent values, so the AI copies them instead of deriving them.
+     *
+     * @param  Collection<int, ClimateNormal>  $recent
+     */
+    private function climateSummary(Collection $recent, bool $hasSea): string
+    {
+        $lines = [];
+        $parts = [
+            'temp_max' => ['Tag', 1, ' °C'],
+            'temp_min' => ['Nacht', 1, ' °C'],
+            'sea_temp' => $hasSea ? ['Wasser', 1, ' °C'] : null,
+            'precip_mm' => ['Niederschlag', 0, ' mm'],
+            'rain_days' => ['Regentage', 0, ''],
+        ];
+
+        foreach (self::SEASON_MONTHS as $season => $range) {
+            $months = $this->seasonMonths(self::SEASON_FIRST_MONTH[$season]);
+            $ranges = [];
+
+            foreach (array_filter($parts) as $field => [$label, $decimals, $unit]) {
+                $values = collect($months)->map(fn (int $month): mixed => $recent->get($month)?->{$field})->reject(fn (mixed $value): bool => $value === null);
+
+                if ($values->isNotEmpty()) {
+                    $ranges[] = $label.' '.$this->number($values->min(), $decimals).'–'.$this->number($values->max(), $decimals).$unit;
+                }
+            }
+
+            if ($ranges !== []) {
+                $lines[] = '- '.TravelSeason::from($season)->label().' ('.$range.'): '.implode(', ', $ranges);
+            }
+        }
+
+        $precip = $this->monthValues($recent, 'precip_mm')->sortDesc();
+
+        if ($precip->count() >= 2) {
+            [$wettest, $second] = $precip->keys()->take(2)->all();
+            $driest = $precip->keys()->last();
+            $lines[] = sprintf(
+                '- Nassester Monat: %s (%s mm), danach %s (%s mm). Trockenster Monat: %s (%s mm).',
+                self::MONTH_NAMES[$wettest], $this->number($precip[$wettest], 0),
+                self::MONTH_NAMES[$second], $this->number($precip[$second], 0),
+                self::MONTH_NAMES[$driest], $this->number($precip[$driest], 0),
+            );
+        }
+
+        $day = $this->monthValues($recent, 'temp_max')->sortDesc();
+
+        if ($day->count() >= 2) {
+            $warmest = $day->keys()->first();
+            $coldest = $day->keys()->last();
+            $lines[] = sprintf(
+                '- Wärmster Monat: %s (Tag %s °C). Kältester Monat: %s (Tag %s °C).',
+                self::MONTH_NAMES[$warmest], $this->number($day[$warmest], 1),
+                self::MONTH_NAMES[$coldest], $this->number($day[$coldest], 1),
+            );
+        }
+
+        $sea = $hasSea ? $this->monthValues($recent, 'sea_temp') : collect();
+
+        if ($sea->isNotEmpty()) {
+            $green = $sea->filter(fn (float $value): bool => $value >= 23)->keys()->sort()->values()->all();
+            $yellow = $sea->filter(fn (float $value): bool => $value >= 20 && $value < 23)->keys()->sort()->values()->all();
+            $lines[] = sprintf(
+                '- Wasser ab 23 °C (Baden grün): %s. 20–22,9 °C (Baden gelb): %s.',
+                $green === [] ? 'kein Monat' : $this->monthRanges($green),
+                $yellow === [] ? 'kein Monat' : $this->monthRanges($yellow),
+            );
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @return list<int> The three months of a season, e.g. 12 => [12, 1, 2].
+     */
+    private function seasonMonths(int $first): array
+    {
+        return array_map(fn (int $offset): int => ($first + $offset - 1) % 12 + 1, [0, 1, 2]);
+    }
+
+    /**
+     * Values of one field by month, months without a value left out; ties keep the earlier month first.
+     *
+     * @param  Collection<int, ClimateNormal>  $recent
+     * @return Collection<int, float>
+     */
+    private function monthValues(Collection $recent, string $field): Collection
+    {
+        return collect(array_keys(self::MONTH_NAMES))
+            ->mapWithKeys(fn (int $month): array => [$month => $recent->get($month)?->{$field}])
+            ->reject(fn (mixed $value): bool => $value === null)
+            ->map(fn (mixed $value): float => (float) $value);
     }
 
     /**

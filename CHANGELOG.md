@@ -6,6 +6,18 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.7.1] - 2027-01-01
+
+### Geändert
+
+- Der Recherche-Prompt gibt eine aus den Klimawerten berechnete Zusammenfassung vor: Spannen je Jahreszeit, nassester, trockenster, wärmster und kältester Monat, Badezeit nach Ampelregel. Spannen, Superlative und Badezeiten darf die KI nur von dort übernehmen.
+- Texte müssen zu den Ampeln passen (grün = gut, gelb = bedingt, rot = schlecht). Saisonkarten und Monatskommentare nennen keine Klimazahlen mehr.
+- Vor dem Import-JSON verlangt der Prompt eine Prüfliste, die jede Klimazahl der Texte mit Tabelle und Zusammenfassung abgleicht.
+
+### Behoben
+
+- Der Prompt enthielt als Beispiel fürs Runden „rund 195 mm“; die KI hat die Zahl in Texte übernommen. Beispiele nennen keine Klimazahlen mehr.
+
 ## [1.7.0] - 2027-01-01
 
 Braucht eniky-travel 1.3.0 für den Import der Seiten (vorher hochladen).
