@@ -52,6 +52,7 @@ begründet sie das unter „Hinweise an die Redaktion“.
 
 Prüfen, bevor etwas übernommen wird:
 
+- Stimmt die **Prüfliste Klimazahlen** im Bericht? Dort stehen jede Klimazahl, jede Spanne und jeder Superlativ aus den Texten neben dem Wert aus der Klimatabelle bzw. der Klima-Zusammenfassung. Die Zusammenfassung (Spannen je Jahreszeit, nassester und wärmster Monat, Badezeit) berechnet Travelworker selbst. Passen die Texte zu den Ampeln?
 - Hat jede Zahl eine Quelle? Stichproben bei Preisen, Terminen und Fährzeiten.
 - Sind die Termine für das Reisejahr richtig? Das gilt besonders für bewegliche Feste wie das orthodoxe Ostern.
 - Was die Antwort mit „Von der Redaktion“ markiert, also eigene Erfahrungen, Fotos, Hotel- und Tourauswahl, schreibst du selbst.
