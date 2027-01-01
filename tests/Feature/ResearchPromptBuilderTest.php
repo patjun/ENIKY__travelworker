@@ -43,9 +43,9 @@ class ResearchPromptBuilderTest extends TestCase
         }
     }
 
-    private function build(Place $place, string $language = 'de', ?array $seasons = null, int $year = 2027): string
+    private function build(Place $place, string $language = 'de', ?array $seasons = null, int $year = 2027, bool $withRatings = true): string
     {
-        return app(ResearchPromptBuilder::class)->build($place->fresh(), $language, $seasons ?? TravelSeason::cases(), $year);
+        return app(ResearchPromptBuilder::class)->build($place->fresh(), $language, $seasons ?? TravelSeason::cases(), $year, $withRatings);
     }
 
     public function test_prompt_names_place_country_language_pages_and_year(): void
@@ -185,5 +185,88 @@ class ResearchPromptBuilderTest extends TestCase
 
         $this->assertStringContainsString('Jede Zahl braucht eine Quelle.', $prompt);
         $this->assertStringContainsString('`et_verdict`', $prompt);
+    }
+
+    public function test_prompt_hands_over_place_key_and_language_code_for_the_import(): void
+    {
+        $prompt = $this->build($this->korfu(), 'en');
+
+        $this->assertStringContainsString('- Ortsschlüssel: korfu', $prompt);
+        $this->assertStringContainsString('"place": "korfu"', $prompt);
+        $this->assertStringContainsString('"language": "en"', $prompt);
+    }
+
+    public function test_import_section_asks_for_a_travelworker_block_and_one_block_per_page(): void
+    {
+        $prompt = $this->build($this->korfu(), seasons: [TravelSeason::Overview, TravelSeason::Autumn]);
+
+        $this->assertStringContainsString('### E. Import', $prompt);
+        $this->assertStringContainsString('"target": "travelworker"', $prompt);
+        $this->assertStringContainsString('"year": 2027', $prompt);
+        $this->assertStringContainsString('"season": "overview"', $prompt);
+        $this->assertStringContainsString('"season": "autumn"', $prompt);
+        $this->assertStringNotContainsString('"season": "spring"', $prompt);
+        $this->assertSame(2, substr_count($prompt, '"target": "wordpress"'));
+    }
+
+    public function test_without_part_a_neither_ratings_nor_the_travelworker_block_are_asked_for(): void
+    {
+        $prompt = $this->build($this->korfu(), 'en', withRatings: false);
+
+        $this->assertStringNotContainsString('### A. Daten für Travelworker', $prompt);
+        $this->assertStringNotContainsString('"target": "travelworker"', $prompt);
+        $this->assertStringContainsString('Teil A entfällt', $prompt);
+        $this->assertStringContainsString('"target": "wordpress"', $prompt);
+    }
+
+    public function test_texts_go_into_the_json_and_the_report_only_holds_sources_and_notes(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Die Texte stehen nur im JSON', $prompt);
+        $this->assertStringContainsString('je Codeblock genau ein JSON-Objekt', $prompt);
+    }
+
+    public function test_prompt_contains_the_traffic_light_rules_and_the_exception_rule(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Wetter grün: Tag 18–30 °C, höchstens 6 Regentage und höchstens 80 mm', $prompt);
+        $this->assertStringContainsString('Wetter rot: Tag unter 14 °C oder über 33 °C, mindestens 12 Regentage oder mindestens 150 mm', $prompt);
+        $this->assertStringContainsString('Baden grün ab 23 °C Wasser, gelb 20–22,9 °C, rot unter 20 °C', $prompt);
+        $this->assertStringContainsString('Ruhig unter 25 %, mittel 25–74 %, voll ab 75 %', $prompt);
+        $this->assertStringContainsString('Monat, Wert nach Regel, gewählter Wert, Grund', $prompt);
+    }
+
+    public function test_prompt_contains_the_rules_for_reader_texts(): void
+    {
+        $prompt = $this->build($this->korfu());
+
+        $this->assertStringContainsString('Passagier- und Übernachtungszahlen', $prompt);
+        $this->assertStringContainsString('Höchstens 10 Events', $prompt);
+        $this->assertStringContainsString('ohne Backslash', $prompt);
+    }
+
+    public function test_page_blocks_list_only_the_fields_of_their_page_type_and_leave_out_locked_fields(): void
+    {
+        $overview = $this->build($this->korfu(), seasons: [TravelSeason::Overview]);
+        $overviewImport = substr($overview, strpos($overview, '### E. Import'));
+
+        $this->assertStringContainsString('"et_season_cards"', $overviewImport);
+        $this->assertStringContainsString('"et_travel_types"', $overviewImport);
+        $this->assertStringNotContainsString('"et_packing"', $overviewImport);
+        $this->assertStringNotContainsString('"et_further_reading"', $overviewImport);
+        $this->assertStringNotContainsString('"et_intro_experience"', $overviewImport);
+        $this->assertStringNotContainsString('"experience"', $overviewImport);
+
+        $autumn = $this->build(Place::query()->first(), seasons: [TravelSeason::Autumn]);
+        $autumnImport = substr($autumn, strpos($autumn, '### E. Import'));
+
+        $this->assertStringContainsString('"et_packing"', $autumnImport);
+        $this->assertStringContainsString('"et_topic"', $autumnImport);
+        $this->assertStringContainsString('"et_tours_intro"', $autumnImport);
+        $this->assertStringNotContainsString('"et_season_cards"', $autumnImport);
+        $this->assertStringNotContainsString('"tip_label"', $autumnImport);
+        $this->assertStringNotContainsString('"rows"', substr($autumnImport, strpos($autumnImport, '"et_hotels"'), 120));
     }
 }

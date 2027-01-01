@@ -5,12 +5,14 @@ namespace App\Filament\Resources\PlaceResource\Pages;
 use App\Enums\ClimateMetric;
 use App\Enums\ClimateStatus;
 use App\Enums\TravelSeason;
+use App\Exceptions\ResearchImportException;
 use App\Filament\Resources\PlaceResource;
 use App\Models\Place;
 use App\Services\ClimateDataService;
 use App\Services\ClimateFetchService;
 use App\Services\PlacePayloadBuilder;
 use App\Services\PlacePushService;
+use App\Services\ResearchImporter;
 use App\Services\ResearchPromptBuilder;
 use Filament\Actions;
 use Filament\Forms;
@@ -72,6 +74,7 @@ class EditPlace extends EditRecord
                     ->modalDescription('Prompt für eine KI-Recherche der Reisezeit-Seiten. Vorhandene Klimawerte stehen schon drin, fehlende fragt die KI zuerst ab.')
                     ->fillForm(fn (): array => [
                         'language' => 'de',
+                        'with_ratings' => true,
                         'seasons' => TravelSeason::values(),
                         'year' => now()->year + 1,
                     ])
@@ -81,7 +84,8 @@ class EditPlace extends EditRecord
                                 ->label('Sprache')
                                 ->options(['de' => 'Deutsch', 'en' => 'Englisch'])
                                 ->inline()
-                                ->live(),
+                                ->live()
+                                ->afterStateUpdated(fn (Forms\Set $set, ?string $state) => $set('with_ratings', $state !== 'en')),
                             Forms\Components\TextInput::make('year')
                                 ->label('Reisejahr')
                                 ->numeric()
@@ -89,6 +93,10 @@ class EditPlace extends EditRecord
                                 ->maxValue(2100)
                                 ->live(onBlur: true),
                         ]),
+                        Forms\Components\Checkbox::make('with_ratings')
+                            ->label('Teil A (Bewertungen und Events) abfragen')
+                            ->helperText('Nur in einem Durchlauf je Ort nötig, sonst kommt Teil A doppelt.')
+                            ->live(),
                         Forms\Components\CheckboxList::make('seasons')
                             ->label('Seiten')
                             ->options(TravelSeason::options())
@@ -102,12 +110,45 @@ class EditPlace extends EditRecord
                                     $get('language') === 'en' ? 'en' : 'de',
                                     array_values(array_filter(array_map(fn (mixed $season): ?TravelSeason => TravelSeason::tryFrom((string) $season), (array) $get('seasons')))),
                                     (int) ($get('year') ?: now()->year + 1),
+                                    (bool) $get('with_ratings'),
                                 )
                             )),
                     ])
                     ->modalWidth('5xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Schließen'),
+                Actions\Action::make('importResearch')
+                    ->label('Recherche importieren')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->visible(fn (Place $record): bool => PlaceResource::canEdit($record))
+                    ->modalHeading('Recherche importieren')
+                    ->modalDescription('Übernimmt Teil A der KI-Antwort: Monatsbewertungen und Events. Nur leere Werte werden gefüllt, vorhandene Events bleiben. Danach wie gewohnt an WordPress senden.')
+                    ->form([
+                        Forms\Components\Textarea::make('text')
+                            ->label('Abschnitt „E. Import“ oder der Travelworker-Block')
+                            ->required()
+                            ->rows(14),
+                    ])
+                    ->modalSubmitActionLabel('Importieren')
+                    ->action(function (array $data, Place $record, ResearchImporter $importer): void {
+                        try {
+                            $result = $importer->import($record, (string) $data['text']);
+                        } catch (ResearchImportException $exception) {
+                            Notification::make()->title('Import fehlgeschlagen')->body($exception->getMessage())->danger()->persistent()->send();
+
+                            return;
+                        }
+
+                        $this->dispatch('research-imported');
+
+                        Notification::make()
+                            ->title('Recherche importiert')
+                            ->body(new HtmlString(nl2br(e($result->summary()))))
+                            ->color($result->problems === [] ? 'success' : 'warning')
+                            ->icon($result->problems === [] ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
+                            ->persistent()
+                            ->send();
+                    }),
                 Actions\Action::make('pushToWordPress')
                     ->label('An WordPress senden')
                     ->icon('heroicon-o-paper-airplane')
@@ -128,7 +169,7 @@ class EditPlace extends EditRecord
                         Notification::make()->title('An WordPress gesendet')->success()->send();
                     }),
             ])
-                ->label('WordPress')
+                ->label('Recherche & WordPress')
                 ->icon('heroicon-o-globe-alt')
                 ->button()
                 ->color('gray'),
@@ -169,15 +210,7 @@ class EditPlace extends EditRecord
 
     private function researchPromptView(string $prompt): HtmlString
     {
-        return new HtmlString(
-            '<div x-data="{ copied: false }" class="space-y-2">'
-            .'<button type="button" class="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-primary-500"'
-            .' x-on:click="navigator.clipboard.writeText($refs.prompt.innerText); copied = true; setTimeout(() => copied = false, 2000)"'
-            .' x-text="copied ? \'Kopiert\' : \'Kopieren\'">Kopieren</button>'
-            .'<pre x-ref="prompt" class="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-xs dark:bg-gray-900">'
-            .e($prompt)
-            .'</pre></div>'
-        );
+        return new HtmlString(view('filament.research-prompt', ['prompt' => $prompt])->render());
     }
 
     /**

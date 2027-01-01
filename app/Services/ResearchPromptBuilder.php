@@ -27,9 +27,20 @@ class ResearchPromptBuilder
     ];
 
     /**
-     * @param  list<TravelSeason>  $seasons  Pages to research.
+     * First month of each season, used as the example key of et_months in the import blocks.
      */
-    public function build(Place $place, string $language, array $seasons, int $year): string
+    public const SEASON_FIRST_MONTH = [
+        'spring' => 3,
+        'summer' => 6,
+        'autumn' => 9,
+        'winter' => 12,
+    ];
+
+    /**
+     * @param  list<TravelSeason>  $seasons  Pages to research.
+     * @param  bool  $withRatings  Ask for part A (month ratings and events); only one language run needs it.
+     */
+    public function build(Place $place, string $language, array $seasons, int $year, bool $withRatings = true): string
     {
         $place->loadMissing(['country', 'months', 'events', 'climateNormals']);
 
@@ -41,6 +52,9 @@ class ResearchPromptBuilder
 
         return view('prompts.travel-season-research', [
             'placeName' => $language === 'en' ? $place->name_en : $place->name_de,
+            'placeKey' => $place->key,
+            'withRatings' => $withRatings,
+            'importBlocks' => $this->importBlocks($place, $language, $seasons, $year, $withRatings),
             'countryName' => $language === 'en' ? $place->country?->name_en : $place->country?->name_de,
             'language' => strtoupper($language),
             'pages' => implode(', ', array_map(fn (TravelSeason $season): string => $season->label(), $seasons)),
@@ -69,6 +83,100 @@ class ResearchPromptBuilder
                 implode(' / ', array_filter([$event->title_de, $event->title_en])),
             ))->implode("\n"),
         ])->render();
+    }
+
+    /**
+     * JSON skeletons of section "E. Import": one block for Travelworker (part A) and one per page.
+     *
+     * Page blocks follow eniky_rz_field_schema() of the eniky-travel plugin, limited to the fields of the page type
+     * and without the fields the import never writes (images, links, own experience, travel dates).
+     *
+     * @param  list<TravelSeason>  $seasons
+     * @return list<string>
+     */
+    private function importBlocks(Place $place, string $language, array $seasons, int $year, bool $withRatings): array
+    {
+        $blocks = [];
+
+        if ($withRatings) {
+            $blocks[] = [
+                'target' => 'travelworker',
+                'place' => $place->key,
+                'year' => $year,
+                'months' => [
+                    ['month' => 1, 'weather' => 'red', 'swim' => 'red', 'crowds' => 'ruhig'],
+                ],
+                'events' => [
+                    ['title_de' => 'Titel DE', 'title_en' => 'Title EN', 'start' => $year.'-04-24', 'end' => $year.'-05-03'],
+                ],
+            ];
+        }
+
+        foreach ($seasons as $season) {
+            $blocks[] = [
+                'target' => 'wordpress',
+                'place' => $place->key,
+                'language' => $language,
+                'season' => $season->value,
+                'title' => 'Seitentitel',
+                'intro' => '<p>Einleitung</p>',
+                'fields' => $season === TravelSeason::Overview ? $this->overviewFields() : $this->seasonFields($season),
+            ];
+        }
+
+        return array_map(
+            fn (array $block): string => (string) json_encode($block, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $blocks,
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function overviewFields(): array
+    {
+        return [
+            'et_verdict' => 'HTML',
+            'et_key_facts' => [['label' => 'Text', 'value' => 'Text', 'note' => 'Text']],
+            'et_months' => [
+                '1' => ['comment' => 'HTML', 'badge' => 'Text', 'highlight' => false, 'crowds_note' => 'Text'],
+            ],
+            'et_season_cards' => array_map(
+                fn (): array => ['headline' => 'Text', 'text' => 'HTML'],
+                self::SEASON_FIRST_MONTH,
+            ),
+            'et_travel_types' => [['label' => 'Text', 'months' => 'Text', 'text' => 'Text']],
+            'et_regions' => ['heading' => 'Text', 'intro' => 'HTML', 'rows' => [['label' => 'Text', 'title' => 'Text', 'text' => 'HTML']]],
+            'et_plan_b' => ['heading' => 'Text', 'intro' => 'HTML', 'rows' => [['title' => 'Text', 'text' => 'HTML']]],
+            'et_faq' => [['question' => 'Text', 'answer' => 'HTML']],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function seasonFields(TravelSeason $season): array
+    {
+        return [
+            'et_verdict' => 'HTML',
+            'et_key_facts' => [['label' => 'Text', 'value' => 'Text', 'note' => 'Text']],
+            'et_months' => [
+                (string) self::SEASON_FIRST_MONTH[$season->value] => [
+                    'title' => 'Text',
+                    'tags' => [['text' => 'Text', 'tone' => 'yes']],
+                    'text' => 'HTML',
+                    'facts' => [['label' => 'Text', 'value' => 'Text']],
+                    'aside' => ['title' => 'Text', 'text' => 'HTML'],
+                    'crowds_note' => 'Text',
+                ],
+            ],
+            'et_topic' => ['label' => 'Text', 'heading' => 'Text', 'text' => 'HTML'],
+            'et_hotels' => ['intro' => 'HTML', 'note' => 'Text'],
+            'et_tours_intro' => 'HTML',
+            'et_packing' => [['item' => 'Text', 'note' => 'Text']],
+            'et_plan_b' => ['heading' => 'Text', 'intro' => 'HTML'],
+            'et_faq' => [['question' => 'Text', 'answer' => 'HTML']],
+        ];
     }
 
     /**

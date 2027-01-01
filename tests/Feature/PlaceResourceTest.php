@@ -737,6 +737,18 @@ class PlaceResourceTest extends TestCase
             ->assertSee('Kopieren');
     }
 
+    public function test_research_prompt_copy_button_uses_the_filament_button(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['name_de' => 'Korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->assertSeeHtml('fi-btn')
+            ->assertSeeHtml('navigator.clipboard.writeText($refs.prompt.innerText)')
+            ->assertDontSeeHtml('bg-primary-600');
+    }
+
     public function test_research_prompt_survives_an_empty_page_selection_and_year(): void
     {
         $this->actingAs($this->createUserWithRole('editor'));
@@ -749,5 +761,54 @@ class PlaceResourceTest extends TestCase
             ->assertHasNoActionErrors()
             ->assertSee('- Ort: Korfu')
             ->assertSee('- Reisejahr: '.(now()->year + 1));
+    }
+
+    public function test_research_prompt_asks_for_part_a_in_german_and_not_in_english_by_default(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['key' => 'korfu', 'name_de' => 'Korfu', 'name_en' => 'Corfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->mountAction('researchPrompt')
+            ->assertActionDataSet(['with_ratings' => true])
+            ->assertSee('"target": "travelworker"')
+            ->set('mountedActionsData.0.language', 'en')
+            ->assertActionDataSet(['with_ratings' => false])
+            ->assertSee('Teil A entfällt')
+            ->assertDontSee('"target": "travelworker"')
+            ->set('mountedActionsData.0.with_ratings', true)
+            ->assertSee('"target": "travelworker"');
+    }
+
+    public function test_editor_imports_part_a_of_the_research_answer(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['key' => 'korfu']);
+        $section = "### E. Import\n\n```json\n".json_encode([
+            'target' => 'travelworker', 'place' => 'korfu', 'year' => 2027,
+            'months' => [['month' => 5, 'weather' => 'green', 'swim' => 'yellow', 'crowds' => 'mittel']],
+            'events' => [['title_de' => 'Ostern', 'title_en' => 'Easter', 'start' => '2027-05-01', 'end' => '2027-05-02']],
+        ])."\n```";
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('importResearch', ['text' => $section])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Recherche importiert')
+            ->assertDispatched('research-imported');
+
+        $this->assertTrue($place->months()->where('month', 5)->sole()->isRated());
+        $this->assertSame(1, $place->events()->count());
+    }
+
+    public function test_a_failed_research_import_shows_the_reason_and_saves_nothing(): void
+    {
+        $this->actingAs($this->createUserWithRole('editor'));
+        $place = Place::factory()->create(['key' => 'korfu']);
+
+        Livewire::test(EditPlace::class, ['record' => $place->getRouteKey()])
+            ->callAction('importResearch', ['text' => '{"target": "travelworker", "place": "kreta", "months": [{"month": 1, "weather": "red"}]}'])
+            ->assertNotified('Import fehlgeschlagen');
+
+        $this->assertNull($place->months()->where('month', 1)->sole()->rating_weather);
     }
 }

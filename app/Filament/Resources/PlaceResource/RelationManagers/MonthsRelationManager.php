@@ -7,6 +7,7 @@ use App\Enums\TrafficLight;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Livewire\Attributes\On;
 
 /**
  * Editorial traffic lights for all twelve months of a place, edited straight in the list.
@@ -34,6 +35,12 @@ class MonthsRelationManager extends RelationManager
 
         return $months;
     }
+
+    /**
+     * Shows the values the research import just wrote.
+     */
+    #[On('research-imported')]
+    public function refreshAfterResearchImport(): void {}
 
     public function table(Table $table): Table
     {
