@@ -4,11 +4,13 @@ Du recherchierst Inhalte für die Reisezeit-Seiten eines Reiseziels auf einem
 Reiseblog. Pro Ort gibt es fünf Seiten: eine Übersicht („Beste Reisezeit für
 <Ort>“) und vier Jahreszeiten-Seiten („<Ort> im Frühling/Sommer/Herbst/Winter“).
 Du lieferst Rohmaterial für die Redaktion: Fakten mit Quellen und
-Textvorschläge, sortiert nach den Feldern der Seiten.
+Textvorschläge, sortiert nach den Feldern der Seiten. Die Texte kommen als
+JSON in Abschnitt E, damit die Redaktion sie importieren kann.
 
 ## Eingaben
 
 - Ort: {!! $placeName !!}
+- Ortsschlüssel: {!! $placeKey !!} (wörtlich in die JSON-Blöcke übernehmen)
 - Land: {!! $countryName ?? '–' !!}
 - Sprache der Seite: {!! $language !!}
 - Seiten: {!! $pages !!}
@@ -89,13 +91,33 @@ Events:
    und konkret, ohne Werbesprache und ohne Floskeln. Jede Aussage über „beste
    Zeit“, „wenig Andrang“ usw. stützt sich auf eine Zahl oder Quelle.
 8. Halte die Höchstzahlen der Felder ein (stehen in Klammern).
+9. Ampelregeln für die Monatsbewertungen (Standard für alle Orte):
+   - Wetter grün: Tag 18–30 °C, höchstens 6 Regentage und höchstens 80 mm.
+   - Wetter rot: Tag unter 14 °C oder über 33 °C, mindestens 12 Regentage oder mindestens 150 mm.
+   - Wetter gelb: alles dazwischen.
+   - Baden grün ab 23 °C Wasser, gelb 20–22,9 °C, rot unter 20 °C. Ohne
+     Wasserwert bleibt das Feld offen.
+   - Andrang: Anteil am Spitzenmonat einer belegten Monatsreihe (Passagiere
+     oder Übernachtungen). Ruhig unter 25 %, mittel 25–74 %, voll ab 75 %.
+   Du darfst für einen Monat abweichen, wenn der Ort es nahelegt (Ski-,
+   Tropen-, Städteziel). Begründe jede Abweichung unter „Hinweise an die
+   Redaktion“: Monat, Wert nach Regel, gewählter Wert, Grund.
+10. Passagier- und Übernachtungszahlen dienen der Begründung im Bericht. In
+    Texte für Leser kommen sie nur als Verhältnis („rund halb so voll wie im
+    August“) oder gar nicht.
+11. Höchstens 10 Events; eine Festwoche ist ein Event, nicht einer je Tag.
+12. FAQ nur mit Fragen, die Reisende stellen.
+13. HTML-Felder enthalten echtes `<strong>`, ohne Backslash davor.
 
 ## Was du lieferst
 
-Gliedere nach Seite, darin nach Feld. Nenne jedes Feld mit seinem Schlüssel
-(z. B. `et_verdict`), damit die Redaktion es zuordnen kann. Unter jedem Feld:
-der Vorschlag, darunter „Quellen:“ mit den Belegen zu jeder Zahl im Vorschlag.
+Gliedere den Bericht nach Seite, darin nach Feld. Nenne jedes Feld mit seinem
+Schlüssel (z. B. `et_verdict`), damit die Redaktion es zuordnen kann.
+Die Texte stehen nur im JSON (Abschnitt E), nicht im Bericht. Im Bericht
+nennst du je Feld nur „Quellen:“ mit den Belegen zu jeder Zahl, dazu Begründungen und
+Hinweise.
 
+@if ($withRatings)
 ### A. Daten für Travelworker (einmal je Ort, gilt für alle Seiten)
 
 - Monatsbewertungen je Monat 1–12 (vorhandene oben prüfen, fehlende ergänzen):
@@ -108,6 +130,13 @@ der Vorschlag, darunter „Quellen:“ mit den Belegen zu jeder Zahl im Vorschla
 - Events (Feste, Feiertage, Veranstaltungen, die eine Reise beeinflussen; die
   vorhandenen oben prüfen): Titel DE, Titel EN, Beginn, Ende (Datum im
   Reisejahr), Quelle.
+@else
+### A. Monatsbewertungen und Events
+
+Teil A entfällt in diesem Durchlauf. Monatsbewertungen und Events kommen aus
+Travelworker (oben unter „Schon in Travelworker eingetragen“); stütze dich
+darauf und schlage keine neuen vor.
+@endif
 @if ($withOverview)
 
 ### B. Übersichtsseite
@@ -156,7 +185,12 @@ Je Jahreszeit:
   - `aside` Infokasten: Titel und Text mit einem konkreten Tipp für den Monat;
     `tip_label`/`tip_title` nur als Vorschlag, ohne Link.
   - `crowds_note`: nur wenn nötig.
+@if ($withRatings)
 - Events dieser drei Monate kommen aus A; hier nur ergänzen, was fehlt.
+@else
+- Events dieser drei Monate kommen aus Travelworker; neue nur unter
+  „Hinweise an die Redaktion“ vorschlagen.
+@endif
 - `et_topic` Thema der Jahreszeit (z. B. Wandern im Frühling, Baden im
   Sommer): Kurzname für „Springe zu“, Überschrift, Text.
 - `et_hotels` Hotels: Einleitung und Hinweis als Text; Hotels nur als
@@ -176,3 +210,28 @@ Je Jahreszeit:
 - Hinweise an die Redaktion: Widersprüche zwischen Quellen, abweichende
   Klimawerte anderer Seiten, offene Termine, Felder ohne belastbare Quelle.
 - Quellenliste: alle verwendeten Quellen mit URL und Abrufdatum.
+
+### E. Import
+
+Zum Schluss die Daten zum Importieren: je Codeblock genau ein JSON-Objekt, in
+genau dieser Form. Schlüssel und Verschachtelung nicht ändern; `place`
+und `language` wörtlich übernehmen. „Text“ steht für reinen Text, „HTML“ für
+Text mit `<strong>` (Absätze mit `<p>`). Felder ohne belastbaren Inhalt lässt
+du weg. Keine Quellen ins JSON, die stehen im Bericht.
+@if ($withRatings)
+
+Travelworker (Teil A): `months` mit allen Monaten 1–12, `weather` und `swim`
+als `green`, `yellow` oder `red`, `crowds` als `ruhig`, `mittel` oder `voll`.
+Einen offenen Wert lässt du weg. Daten als JJJJ-MM-TT im Reisejahr.
+@endif
+
+Seiten: `title` ist der Seitentitel, `intro` die Einleitung. In `et_months`
+stehen die Monate als Schlüssel „1“ bis „12“ (Übersicht: alle zwölf,
+Jahreszeit: ihre drei Monate). `tone` ist `yes`, `no` oder `partial`.
+`highlight` ist `true` oder `false`.
+@foreach ($importBlocks as $block)
+
+```json
+{!! $block !!}
+```
+@endforeach

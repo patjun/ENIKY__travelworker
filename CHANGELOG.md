@@ -6,6 +6,25 @@ Die Versionsnummer steht nur in `VERSION`. Sie wird beim Release erhöht; neue E
 
 ## [Unveröffentlicht]
 
+## [1.7.0] - 2027-01-01
+
+Braucht eniky-travel 1.3.0 für den Import der Seiten (vorher hochladen).
+
+### Neu
+
+- „Recherche importieren“ übernimmt Teil A der KI-Antwort (Monatsbewertungen und Events) aus dem Abschnitt „E. Import“. Nur leere Werte werden gefüllt, vorhandene Events bleiben, ungültige Werte werden gemeldet. Passt der Ort nicht, wird nichts gespeichert.
+- Der Recherche-Prompt verlangt am Ende JSON-Blöcke zum Import (Abschnitt E), gibt Ortsschlüssel und Sprache wörtlich vor und enthält Standardregeln für die Ampel mit begründeter Ausnahme.
+- Im Prompt-Dialog legt „Teil A (Bewertungen und Events) abfragen“ fest, ob Teil A abgefragt wird; bei Englisch ist es aus.
+
+### Geändert
+
+- Die Gruppe „WordPress“ in der Kopfzeile des Orts heißt jetzt „Recherche & WordPress“.
+- Im Bericht der KI stehen je Feld nur Quellen und Hinweise, die Texte nur im JSON.
+
+### Behoben
+
+- Der Button „Kopieren“ im Recherche-Prompt ist jetzt ein Filament-Button mit Symbol und immer sichtbar; vorher hing seine Farbe am Theme-Build.
+
 ## [1.6.1] - 2026-12-31
 
 ### Behoben

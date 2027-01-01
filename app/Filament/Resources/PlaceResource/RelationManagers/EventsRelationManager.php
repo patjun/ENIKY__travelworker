@@ -7,6 +7,7 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Livewire\Attributes\On;
 
 /**
  * Dated events of a place; the start date decides the month page they appear on.
@@ -41,6 +42,12 @@ class EventsRelationManager extends RelationManager
                     ->maxLength(255),
             ]);
     }
+
+    /**
+     * Shows the values the research import just wrote.
+     */
+    #[On('research-imported')]
+    public function refreshAfterResearchImport(): void {}
 
     public function table(Table $table): Table
     {

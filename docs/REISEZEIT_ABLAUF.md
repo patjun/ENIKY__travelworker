@@ -32,17 +32,23 @@ Kommt „CDSAPI_KEY is not set“, obwohl der Schlüssel in der `.env` steht, mu
 
 ## 3. Recherche mit der KI
 
-Kopfzeile → **WordPress** → **Recherche-Prompt**. Dort Sprache, Reisejahr und Seiten wählen
-und auf **Kopieren** klicken. Den Prompt in Claude einfügen.
+Kopfzeile → **Recherche & WordPress** → **Recherche-Prompt**. Dort Sprache, Reisejahr und Seiten
+wählen und auf **Kopieren** klicken. Den Prompt in Claude einfügen.
 
-Die Antwort ist Rohmaterial, gegliedert in vier Teile:
+**Teil A (Bewertungen und Events) abfragen** ist bei Deutsch an und bei Englisch aus. Teil A
+braucht es nur einmal je Ort.
+
+Die Antwort ist Rohmaterial, gegliedert in fünf Teile:
 
 - **A**: Daten für Travelworker, nämlich Monatsbewertungen und Events.
 - **B**: Felder der Übersichtsseite.
 - **C**: Felder der Jahreszeiten-Seiten.
 - **D**: Hinweise und Quellen.
+- **E**: Import, also die Texte und Daten als JSON-Blöcke zum Einfügen.
 
-Jedes Feld steht mit seinem Schlüssel da, z. B. `et_verdict`.
+Im Bericht stehen je Feld, z. B. `et_verdict`, nur Quellen und Hinweise. Die Texte selbst
+stehen nur im JSON. Für die Ampel gelten Standardregeln; weicht die KI für einen Monat ab,
+begründet sie das unter „Hinweise an die Redaktion“.
 
 Prüfen, bevor etwas übernommen wird:
 
@@ -55,13 +61,24 @@ nach Travelworker, nicht doppelt.
 
 ## 4. Teil A in Travelworker eintragen
 
-Auf der Bearbeitungsseite des Orts, unten:
+**Recherche & WordPress** → **Recherche importieren**. Den ganzen Abschnitt „E. Import“
+einfügen; Travelworker nimmt sich den Block mit `"target": "travelworker"` heraus.
+
+- Nur leere Werte werden gefüllt. Was schon eingetragen ist, bleibt. Soll ein Wert neu kommen,
+  vorher in der Liste leeren.
+- Ein Event wird nicht angelegt, wenn es schon eines mit gleichem Beginn und gleichem Titel (DE)
+  gibt. Formuliert die KI den Titel anders, entsteht ein zweites; die Meldung listet die neuen
+  Events, das doppelte dann löschen.
+- Ungültige Werte und Daten außerhalb des Reisejahres werden übersprungen und gemeldet.
+- Passt der Ort nicht, wird nichts gespeichert.
+
+Von Hand geht es auf der Bearbeitungsseite des Orts, unten:
 
 - **Monatsbewertungen**: je Monat Wetter, Baden und Andrang. Alle 12 Monate sind schon angelegt; die Werte wählst du direkt in der Liste, sie werden sofort gespeichert. Nur Monate mit allen drei Werten gehen an WordPress.
 - **Events**: Titel DE und EN, Beginn und Ende.
 
-Danach **WordPress** → **An WordPress senden**. Das schickt Ort, Klima, Bewertungen und Events
-an beide Seiten.
+Danach **Recherche & WordPress** → **An WordPress senden**. Das schickt Ort, Klima, Bewertungen
+und Events an beide Seiten. Das muss vor dem Import in WordPress (Schritt 6) passieren.
 
 ## 5. Touren (optional)
 
@@ -78,15 +95,30 @@ Nachts werden je Sprache nur Touren geprüft, die in dieser Sprache auf mindeste
 
 ## 6. Seiten in WordPress anlegen
 
-Auf vonortzuort.reisen: **Reisezeiten** → **Reisezeit-Seite hinzufügen**. Das fünfmal machen,
-für Übersicht, Frühling, Sommer, Herbst und Winter.
+Auf vonortzuort.reisen: **Reisezeiten** → **Recherche importieren**. Den ganzen Abschnitt
+„E. Import“ der deutschen Antwort einfügen. Das Plugin nimmt die Blöcke mit
+`"target": "wordpress"` und der Sprache der Site:
+
+- Fehlende Seiten entstehen als Entwurf mit Titel, Ort, Saison, Einleitung und Feldern.
+- Bei vorhandenen Entwürfen werden nur leere Felder gefüllt.
+- Veröffentlichte Seiten bleiben unverändert; die Liste zeigt, was gefüllt worden wäre.
+- Bilder, Links, eigene Erfahrungen, Reisedaten, Hotelauswahl und Weiterlesen importiert das
+  Plugin nie. Die trägst du selbst ein.
+- Vorher offene Bearbeitungsseiten dieser Seiten schließen, sonst überschreibt das nächste
+  Speichern dort den Import.
+
+Danach jede Seite öffnen und wie unten fertig machen. Ohne Import: **Reisezeit-Seite
+hinzufügen**, fünfmal für Übersicht, Frühling, Sommer, Herbst und Winter.
+
+Nach einem Import sind Titel, Ort, Saison, Einleitung und Redaktionsfelder schon gesetzt; dann
+nur prüfen und ab Punkt 4 ergänzen.
 
 1. Titel eintragen, z. B. „Korfu im Herbst“ oder „Beste Reisezeit für Korfu“.
 2. In der Box **Reisezeit** den **Ort** und die **Saison** wählen. Steht beim Ort „(not pushed)“,
    fehlt Schritt 2 oder 4.
 3. Den Editor-Inhalt füllen. Das ist die Einleitung.
-4. Die Redaktionsfelder aus Teil B bzw. C übertragen. Die Schlüssel aus der KI-Antwort
-   entsprechen den Feldern der Box.
+4. Die Redaktionsfelder aus Teil B bzw. C prüfen oder übertragen, dazu das, was die Redaktion
+   selbst einträgt: eigene Erfahrungen, Bilder, Links, Hotels, Weiterlesen.
 5. Beitragsbild, Auszug und Yoast-Titel bzw. Beschreibung setzen.
 6. Vorschau ansehen und veröffentlichen.
 
@@ -109,7 +141,8 @@ Warnungen in der Box:
 
 ## 7. Englische Seiten
 
-Dasselbe auf fromplacetoplace.travel mit dem englischen Prompt. Die URL sieht dann so aus:
+Dasselbe auf fromplacetoplace.travel mit dem englischen Prompt (ohne Teil A); für den Import den
+Abschnitt „E. Import“ der englischen Antwort nehmen. Die URL sieht dann so aus:
 `/…/corfu/best-time-to-visit/autumn/`.
 
 Beim Veröffentlichen verknüpft das Plugin die Seite über MultilingualPress mit der deutschen
@@ -127,6 +160,8 @@ beide Seiten veröffentlicht sind und noch keine Übersetzung haben.
 ## Später ändern
 
 - Klima, Bewertungen, Events: in Travelworker ändern und auf **An WordPress senden** klicken.
+  Ein zweiter Import füllt nur, was noch leer ist, z. B. die Baden-Werte, wenn die
+  Wassertemperatur nachkommt.
   Die Seiten zeigen den neuen Stand, das Änderungsdatum für Google zieht mit.
 - Kategorie-Slug ändern: Alle Seiten des Orts bekommen eine neue URL, **ohne Weiterleitung**.
   Die Weiterleitung muss dann von Hand angelegt werden.
